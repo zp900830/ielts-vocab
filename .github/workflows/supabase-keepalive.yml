@@ -1,0 +1,62 @@
+# 免费版 Supabase 项目防暂停：每天打一次真实的数据库写查询
+#
+# 为什么需要：Free 计划连续约 7 天数据库活动不足会被自动暂停，暂停后项目主机名直接
+# NXDOMAIN，站点登录 / 进度云同步 / 云端语音全部失效（2026-11-30 发生过一次，前端
+# 只报「登录失败：Failed to fetch」，很容易误判成密码错）。
+#
+# 做什么：先解析域名（被暂停时这一步就会失败），再 POST /rest/v1/rpc/keepalive_ping，
+# 由 sql/keepalive.sql 里的 SECURITY DEFINER 函数把心跳行的 pings +1 —— 一次真实写查询。
+# 失败会让 Actions 变红并给仓库 owner 发邮件，顺带当「项目还在不在」的监控。
+#
+# 首次使用：先在 Supabase SQL Editor 跑一遍 sql/keepalive.sql，然后到这里手动
+# Run workflow 验证一次绿灯；之后每天自动跑。
+
+name: supabase-keepalive
+
+on:
+  schedule:
+    - cron: '17 0 * * *'   # 每天 00:17 UTC = 08:17 北京时间（避开整点的调度高峰）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # anon key 是公开的 publishable key（线上 config.js 里就带着），不是密钥。
+      # 换项目时在仓库 Secrets 里设 SUPABASE_URL / SUPABASE_ANON_KEY 即可覆盖默认值。
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://nhqevdkjqzgnyjbijwso.supabase.co' }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5ocWV2ZGtqcXpnbnlqYmlqd3NvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc2NDQ2MDYsImV4cCI6MjEwMzIyMDYwNn0.WXX79gPNdvV_q37jvwTcACHPGZAvi3bw7CeFpw0QKpE' }}
+    steps:
+      - name: 解析项目域名（被暂停时这里先失败）
+        run: |
+          set -euo pipefail
+          host="${SUPABASE_URL#https://}"
+          host="${host%/}"
+          echo "解析 $host"
+          getent ahosts "$host" | head -3
+
+      - name: 写入心跳
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          code="$(curl -sS -m 20 -o "$out" -w '%{http_code}' \
+            -X POST "$SUPABASE_URL/rest/v1/rpc/keepalive_ping" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H 'Content-Type: application/json' \
+            -d '{}')"
+          echo "HTTP $code → $(cat "$out")"
+          if [ "$code" != "200" ]; then
+            echo "::error::心跳失败（HTTP $code）。若返回函数不存在，先在 SQL Editor 执行 sql/keepalive.sql。"
+            exit 1
+          fi
+          pings="$(tr -dc '0-9' < "$out")"
+          if [ -z "$pings" ]; then
+            echo "::error::返回体不是数字，keepalive_ping() 可能被改动过。"
+            exit 1
+          fi
+          echo "心跳正常，累计 $pings 次" >> "$GITHUB_STEP_SUMMARY"
