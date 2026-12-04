@@ -6,7 +6,8 @@ import { test, expect } from '../../fixtures';
 import { waitShadowReady } from '../../utils/app-ready';
 
 declare const TASK: {
-  listenState(): { a: number; idx: number; total: number; playing: boolean; text: string; src: string; todayPos: number; todayTotal: number };
+  listenState(): { a: number; idx: number; total: number; playing: boolean; text: string; src: string; todayPos: number; todayTotal: number; loop: number };
+  listenCards(): { idx: number; g: number; keys: string[]; count: number; html: string };
   listenSentenceStep(d: number): void;
   listenToggle(): void;
   listenStep(d: number): void;
@@ -117,11 +118,12 @@ test.describe('随身听 · 本句单词卡抽屉（方案 B）', () => {
     const first = drawer.locator('.wcard').first();
     await expect(first).toBeVisible();
     // 等抽屉滑入动画落定再量（卡现在首开即落，不等会量到 .34s 位移动画的中间帧）
-    // 2026-10-07 起抽屉顶挂：落定态 top === 0（不再是 innerHeight - height）
+    // 2026-12-04 起抽屉改挂底部：落定态 = 底边压在沉底迷你条顶边上（顶挂时代是 top === 0）
     await page.waitForFunction(() => {
       const d = document.getElementById('lcDrawer');
-      if (!d) return false;
-      return Math.abs(d.getBoundingClientRect().top) < 1;
+      const m = document.getElementById('lcMini');
+      if (!d || !m) return false;
+      return Math.abs(d.getBoundingClientRect().bottom - m.getBoundingClientRect().top) < 1;
     }, undefined, { timeout: 3000 });
     const r = await first.evaluate((el) => { const b = (el as HTMLElement).getBoundingClientRect(); return { top: b.top, bottom: b.bottom, vh: window.innerHeight }; });
     expect(r.top, '第一张卡顶边在屏内').toBeGreaterThanOrEqual(0);
@@ -130,10 +132,11 @@ test.describe('随身听 · 本句单词卡抽屉（方案 B）', () => {
     await expect(drawer.locator('.wcard')).toHaveCount(2);
     await expect(drawer.locator('.wc-word').first()).toHaveText('atmo');
 
-    // 遮罩点按关 → 焦点回 FAB（点遮罩可见带：顶挂抽屉之下、沉底迷你条之上）
+    // 遮罩点按关 → 焦点回 FAB（点遮罩可见带：底挂抽屉**上方**那一大片，抽屉下缘贴死迷你条、
+    // 两者之间已没有缝；顶挂时代点的是「抽屉底边与迷你条顶边之间」那条）
     const gapY = await page.evaluate(() => {
       const b = (s: string) => (document.querySelector(s) as HTMLElement).getBoundingClientRect();
-      return Math.round((b('#lcDrawer').bottom + b('#lcMini').top) / 2);
+      return Math.max(24, Math.round(b('#lcDrawer').top / 2));
     });
     await page.locator('#lcScrim').click({ position: { x: 195, y: gapY } });
     await expect(drawer).not.toHaveClass(/open/);
@@ -239,10 +242,11 @@ test.describe('随身听 · 本句单词卡抽屉（方案 B）', () => {
     await expect(cur.locator('.sent')).toHaveClass(/playing/);
     await expect(cur.locator('.gl').first()).toBeAttached();
     await expect(cur.locator('.sent-zh')).toBeAttached();
-    // 邻句在窗里但不高亮、降透明度
+    // 邻句在窗里但不高亮、降透明度（2026-12-04 从 .42 提到 .55：大屏上 .42 掺在 20px 正文里
+    // 已经成了淡影，用户报「看不清」——可读性优先，当前句仍靠薄荷高亮 + 实色区分）
     const others = roll.locator('.mb-row:not(.cur)');
     expect(await others.count()).toBeGreaterThanOrEqual(1);
-    expect(await others.first().evaluate((el) => getComputedStyle(el).opacity)).toBe('0.42');
+    expect(await others.first().evaluate((el) => getComputedStyle(el).opacity)).toBe('0.55');
     expect(await roll.locator('.mb-row:not(.cur) .sent.playing').count()).toBe(0);
     // 首句贴顶（上面没有行，居中会被 clamp）
     await expect.poll(() => roll.evaluate((el) => (el as HTMLElement).scrollTop)).toBe(0);
@@ -426,6 +430,39 @@ test.describe('随身听 · 本句单词卡抽屉（方案 B）', () => {
     await page.locator('.ls-play').click();
     await expect.poll(() => page.evaluate(() => TASK.listenState().playing)).toBe(true);
     // 兑现第 1 句播完 → 自动进第 2 句 → 标题同步
+    await finishSpeak(page);
+    await expect(page.locator('#lcTitle')).toHaveText(/^第 2 \/ \d+ 句$/, { timeout: 15000 });
+  });
+
+  /* 2026-12-04 用户：「重复播放，播到第二遍时会显示错误的本句单词卡片」。
+     根因有两层，缺一条测试就复活：
+     ① completion 里「连播」先把 idx 推到 i+1，循环分支重播同一句时没把它拉回来 ——
+        卡片/标题/字幕全停在下句，只有 onstart 之后才纠（云端一句要合成 1~3s，肉眼就是一整段错的）；
+     ② 即使 idx 拉回来了，抽屉的 170ms 换卡令牌没被作废：那次按下一句排的调度照样把旧卡糊上来
+        （`_lcHtml === bodyHtml` 时旧实现直接 return，不递增 _lcSwapSeq）。 */
+  test('循环重播：第二遍仍显示本句卡片（不闪下一句）', async ({ page }) => {
+    await stubData(page, CARDS);
+    await gotoListen(page);
+    await installSpeakStub(page);
+    /* 循环必须在起播**之前**开：playFrom 会按 loopMode 决定连发几句（关着会预取 1、2、3 三句，
+       录音笔里就多出两句兄弟句的回调，兑现顺序和真实连播对不上）。开着循环只发锚定句，
+       队列里永远只有「这一遍」的回调，逐次兑现就是逐遍播完。 */
+    await page.evaluate(() => (window as unknown as { setLoopCount(n: number): void }).setLoopCount(2));
+    await expect.poll(() => page.evaluate(() => TASK.listenState().loop)).toBe(2);
+    await page.locator('.ls-play').click();
+    await expect.poll(() => page.evaluate(() => TASK.listenState().playing)).toBe(true);
+    await page.locator('#lcFab').click();
+    await expect(page.locator('#lcDrawer')).toHaveClass(/open/);
+    const before = await page.locator('#lcDrawer .wc-word').allTextContents();
+    expect(before).toEqual(['atmo', 'cover']);
+    // 第 1 遍结束 → 循环分支原地重播第 1 句
+    await finishSpeak(page);
+    await page.waitForTimeout(400);   // 越过 170ms 换卡调度窗口
+    expect(await page.evaluate(() => TASK.listenState().idx), 'idx 要停在重播的这句上').toBe(0);
+    await expect(page.locator('#lcTitle')).toHaveText(/^第 1 \/ \d+ 句$/);
+    expect(await page.locator('#lcDrawer .wc-word').allTextContents(), '卡片仍是本句那两个词')
+      .toEqual(before);
+    // 第 2 遍结束 → 才轮到下一句
     await finishSpeak(page);
     await expect(page.locator('#lcTitle')).toHaveText(/^第 2 \/ \d+ 句$/, { timeout: 15000 });
   });

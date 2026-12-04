@@ -632,6 +632,10 @@
       if (f && !f.hidden) { try { f.focus({ preventScroll: true }); } catch (e) {} }
     }
     _lcLast = '';   // 开合切显隐：下一次刷新强制走一遍（徽标/句文/标题同步）
+    // 抽屉与迷你条现在是一条边贴在一起的（底挂）：开合会改迷你条的高度（移动端 dw-open 时
+    // 底栏归零、自己补 safe-area），--lc-mini-h 必须当场重量一次，否则抽屉底边停在旧高度上，
+    // 要么压住三颗切句键、要么跟字幕之间漏一条缝。
+    try { positionListenMini(); } catch (e) {}
     try { refreshListenCards(); } catch (e) {}
   }
   function hideListenCards() {
@@ -800,6 +804,15 @@
           g2.scrollTop = 0;
           g2.classList.remove('swap');
         }, 170);
+      } else if (E.grid.classList.contains('swap')) {
+        /* 屏上这版内容已经就是目标内容，但场上还有一次在飞的换卡调度（它手上抓的是上一句的
+           html）—— 只把令牌加一作废它、顺手撤回透明态，绝不能再走一遍 170ms。
+           触发路径正是「循环重播」：句 1 播完 completion 先把 idx 推到句 2（排了一次 swap），
+           紧接着循环分支把 idx 拉回句 1（内容与屏上相同）—— 旧实现这里 `same` 直接什么都不做，
+           令牌没动，170ms 后那次旧调度照样把句 2 的卡糊上来：用户看到的就是
+           「重复播放，第二遍显示的是下一句的单词卡」（2026-12-04 报）。 */
+        _lcSwapSeq++;
+        E.grid.classList.remove('swap');
       }
     }
   }
@@ -1875,9 +1888,11 @@
     // 底栏真实高度写给 #lcMini（沉底迷你条贴它正上方），别在 CSS 里猜常量
     if (mobile && nav && nav.offsetHeight) document.documentElement.style.setProperty('--tabbar-h', nav.offsetHeight + 'px');
     else document.documentElement.style.removeProperty('--tabbar-h');
-    // 迷你条真实高度也写给抽屉：顶挂抽屉最迟要停在它上面，否则玻璃键被卡片盖住点不到
+    // 迷你条真实高度也写给抽屉：底挂抽屉（2026-12-04）的下缘就压在它顶边上，卡片再长也只许往上长。
+    // 这里**不再分平台**：桌面档的字幕窗 156px 高，不写这条抽屉会落到屏底把字幕整条盖死；
+    // 移动端抽屉开着时迷你条还要多吃一截 safe-area，高度只能现量。
     const lcMini = document.getElementById('lcMini');
-    if (mobile && lcMini && lcMini.offsetHeight) document.documentElement.style.setProperty('--lc-mini-h', lcMini.offsetHeight + 'px');
+    if (lcMini && lcMini.offsetHeight) document.documentElement.style.setProperty('--lc-mini-h', lcMini.offsetHeight + 'px');
     else document.documentElement.style.removeProperty('--lc-mini-h');
     const el = document.getElementById('lsMini');
     if (!el) return;

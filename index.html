@@ -2955,24 +2955,31 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
      背景；播放条只压一条底边。以后要动玻璃，先认清这两档不是一套数值。
      2026-10-07 用户：单词卡改挂**顶部**（原来底部抽屉把迷你条挤去吸顶，上下两块打架）。
      顶挂后圆角/描边/投影全部翻面：下缘收圆、阴影往下投、内侧高光移到下缘。
-     高度上限再减掉沉底迷你条（--lc-mini-h 由 positionListenMini 实测写）：抽屉 z=80 压在
-     迷你条 z=75 之上，卡片一长就会把三颗玻璃键整个盖住 —— 切句键不能点，是硬故障。 */
-  #lcDrawer { position: fixed; left: 0; right: 0; top: 0; z-index: 80;
+     2026-12-04 用户（大屏截图）：「单词卡在最上、字幕最下，上下两块离得太远，看着不方便」——
+     抽屉**改回底部**，而且不再沉到屏底：下缘紧贴迷你条（字幕 + 三键）的上沿，两块连成一片，
+     看字幕的视线抬一点点就是本句卡片。底挂后圆角/描边/投影再次翻面：上缘收圆、阴影往上投、
+     内侧高光回到上缘。收起动画改往下滑（自身的 100% + 迷你条高度），滑出屏幕才落 visibility。
+     高度上限仍要减掉迷你条（--lc-mini-h 由 positionListenMini 实测写，**桌面档也要写**）：
+     抽屉 z=80 压在迷你条 z=75 之上，卡片一长就会把三颗玻璃键整个盖住 —— 切句键不能点，是硬故障。
+     底挂的另一个好处：卡片数一变只往上长，字幕条位置纹丝不动（顶挂时抽屉高度变化会把
+     下面的内容整体推走）。 */
+  #lcDrawer { position: fixed; left: 0; right: 0; top: auto; z-index: 80;
+    bottom: calc(var(--tabbar-h, 0px) + var(--lc-mini-h, 0px));
     max-height: min(78vh, 680px, calc(100dvh - var(--tabbar-h, 0px) - var(--lc-mini-h, 0px) - 16px)); display: flex; flex-direction: column;
     background: linear-gradient(145deg, rgba(255,255,255,.72), rgba(255,255,255,.34) 42%, rgba(255,255,255,.24));
     -webkit-backdrop-filter: blur(32px) saturate(180%) brightness(1.02);
     backdrop-filter: blur(32px) saturate(180%) brightness(1.02);
-    border: 1px solid rgba(255,255,255,.65); border-top: none; border-radius: 0 0 24px 24px;
-    box-shadow: 0 12px 40px rgba(15, 40, 32, .18), 0 2px 12px rgba(15, 40, 32, .08),
-      inset 0 -1px 0 rgba(255,255,255,.9), inset 0 1px 0 rgba(255,255,255,.35);
-    transform: translateY(-102%); visibility: hidden;
+    border: 1px solid rgba(255,255,255,.65); border-bottom: none; border-radius: 24px 24px 0 0;
+    box-shadow: 0 -12px 40px rgba(15, 40, 32, .18), 0 -2px 12px rgba(15, 40, 32, .08),
+      inset 0 1px 0 rgba(255,255,255,.9), inset 0 -1px 0 rgba(255,255,255,.35);
+    transform: translateY(calc(100% + var(--lc-mini-h, 0px) + 16px)); visibility: hidden;
     transition: transform var(--t-slide) var(--ease-move), max-height var(--t-slide) var(--ease-move), visibility 0s var(--t-slide); }
   #lcDrawer.open { transform: translateY(0); visibility: visible; transition: transform var(--t-slide) var(--ease-move), max-height var(--t-slide) var(--ease-move), visibility 0s 0s; }
   body.dark #lcDrawer { background: linear-gradient(145deg, rgba(30,28,25,.9), rgba(30,28,25,.76) 42%, rgba(30,28,25,.62));
     border-color: var(--border);
-    box-shadow: 0 12px 40px rgba(0,0,0,.4), 0 2px 12px rgba(0,0,0,.25), inset 0 -1px 0 rgba(255,255,255,.05), inset 0 1px 0 rgba(0,0,0,.32); }
+    box-shadow: 0 -12px 40px rgba(0,0,0,.4), 0 -2px 12px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.05), inset 0 -1px 0 rgba(0,0,0,.32); }
   @media (min-width: 900px) {
-    #lcDrawer { left: 50%; transform: translate(-50%, -102%); width: min(860px, 92vw); }
+    #lcDrawer { left: 50%; transform: translate(-50%, calc(100% + var(--lc-mini-h, 0px) + 16px)); width: min(860px, 92vw); }
     #lcDrawer.open { transform: translate(-50%, 0); }
   }
   /* 抽屉顶部那条 grip 拖手 2026-10-07 删掉（用户：「那一行都不要，本来也没有实际意义
@@ -3052,11 +3059,16 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
   /* 抽屉开时字幕窗收矮那条已挪进下面 @media (min-width: 701px)：窄屏 2026-10-07 起
      抽屉开着也要看全三行英文 + 一句译文，不再收矮。 */
   #lcMini .mb-row { padding: 3px 4px; }
-  #lcMini .mb-row .sent { cursor: default; font-size: 15px; line-height: 1.55; }
+  /* 字号（2026-12-04 用户：「下方的滚动字幕，文字需要再大一点。大屏根本看不清」）：
+     手机档 15 → 16（有宽度约束，只加一档）；桌面档另给 20（下面 @media 701 里），
+     译文与行内词义同步 +2 左右，别让注释比正文还小到看不清。 */
+  #lcMini .mb-row .sent { cursor: default; font-size: 16px; line-height: 1.55; }
   @media (hover: hover) { #lcMini .mb-row .sent:hover { background: none; } }
-  #lcMini .mb-row .gl { font-size: 11px; }
-  #lcMini .mb-row .sent-zh { font-size: 12px; margin-top: 1px; }
-  #lcMini .mb-row:not(.cur) { opacity: .42; }
+  #lcMini .mb-row .gl { font-size: 12px; }
+  #lcMini .mb-row .sent-zh { font-size: 13px; margin-top: 1px; }
+  /* 非当前句原来压到 .42：掺在 20px 正文里几乎成了淡影（用户「看不清」的另一半）。
+     .55 仍能把当前句（薄荷高亮 + 实色）顶出来，但上下句还读得出来。 */
+  #lcMini .mb-row:not(.cur) { opacity: .55; }
   /* 顶垫 = 渐隐带宽：否则首句在 scrollTop=0 时永远压在淡区里（居中公式被 Math.max(0,…) 夹住）。 */
   #lcMini .mb-rows { padding-top: var(--lc-fade-top); }
   /* 窄屏（2026-10-07 用户）：字幕窗加高到「三行英文 + 一句译文」，三颗键浮在它下沿 ——
@@ -3084,19 +3096,23 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
      只有这一对写成 min-width:700 —— 恰好 700px 宽的视口（iPad 竖屏调试、某些折叠屏）两条同时命中，
      后排的桌面档赢，于是迷你条在「手机档」屏宽上长了桌面布局。 */
   @media (min-width: 701px) {
-    #lcMini { flex-direction: row; align-items: center; gap: 12px; padding: 8px 16px; }
+    #lcMini { flex-direction: row; align-items: center; gap: 12px; padding: 10px 16px; }
     /* 2026-10-07 用户（PC 截图）：三颗键挪到右边、字幕在播放条上**居中**、「第 N 句」角标去掉。
        居中要按字面做：按键留在 flex 流里的话，字幕只会在「剩余宽度」里居中，整体被按键
        往左挤掉半个排宽（实测 -70px）。所以按键改成浮在右端，字幕吃满整条、两侧留等宽
        内垫 —— 文本列因此既在整条上正中，又永远碰不到那三颗键。 */
     #lcMini .mb-bar { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%);
       flex: none; z-index: 1; }
-    #lcMini .mb-roll { flex: 1; min-width: 0; height: 96px; padding-inline: 150px; text-align: center; }
-    /* 桌面抽屉开时窗口收矮（遮罩可点带不能被吃掉），76px 差不多是单行 ——
-       单行里 mask 的上下渐隐正好啃掉英文的顶和译文的底，所以这条只在桌面摘 mask。
-       摘了 mask 就得把渐隐带宽一起归零，否则 lcScrollToCur 还按 12px 往下偏。 */
-    body.dw-open #lcMini { --lc-fade-top: 0px; --lc-fade-bot: 0px; }
-    body.dw-open #lcMini .mb-roll { height: 76px; -webkit-mask-image: none; mask-image: none; }
+    /* 大屏字号（2026-12-04 用户：「大屏根本看不清」）：15 → 20，行高 1.6；字幕窗 96 → 156，
+       装得下三行 20px 英文 + 一句译文（31×3 + 23 ≈ 116，另留渐隐带与呼吸位）。
+       原文与译文一起长，别只放大英文 —— 读译文同样要歪头。 */
+    #lcMini .mb-row .sent { font-size: 20px; line-height: 1.6; }
+    #lcMini .mb-row .gl { font-size: 14px; }
+    #lcMini .mb-row .sent-zh { font-size: 15.5px; margin-top: 2px; }
+    #lcMini .mb-roll { flex: 1; min-width: 0; height: 156px; padding-inline: 150px; text-align: center; }
+    /* 桌面抽屉开着时窗口收矮那条（96 → 76 + 摘 mask）2026-12-04 整段删掉：
+       抽屉已经改挂底部、下缘紧贴迷你条，遮罩上方留着整块可点带，不再需要用「收矮字幕窗」
+       给遮罩让位；而大屏恰恰是「抽屉开着一遍看卡片一遍看字幕」的主场景，收成单行等于白改。 */
   }
   #lcMini button { flex: none; display: inline-flex; align-items: center; justify-content: center;
     width: 36px; height: 36px; border: none; border-radius: 50%; background: var(--accent-soft); color: var(--text); font-size: 14px; cursor: pointer;
@@ -6034,6 +6050,11 @@ let listenOn = false;
     if (loopCount === 0 || loopCurrent < loopCount) {
     // 继续重复
     launchedUpTo = i - 1;
+    /* 重播同一句之前必须把高亮/卡片拉回本句（2026-12-04 用户：「重复播放，播到第二遍时
+       本句单词卡显示的是错的那句」）。上面 listenOn 那段已经按「连播」把 idx 推到 i+1，
+       本地音色的 onstart 还会再纠正一次，云端一句要合成 1~3s —— 这段时间卡片、滚动字幕、
+       标题全停在下句上，看起来就是「卡错了」。循环分支自己知道要回到 i，就地设回去。 */
+    try { if (idx !== i) { idx = i; paint(); } } catch (e) {}
     launch(i, my, true);
     return;
     } else {
@@ -6049,6 +6070,8 @@ let listenOn = false;
     if (abMode === 3 && abStart >= 0 && abEnd >= 0 && i >= abEnd) {
     launchedUpTo = abStart - 1;
     if (loopMode) { loopSent = abStart; loopCurrent = 0; }
+    // 回绕同理：上面的连播推进已经把 idx 写成 i+1，必须当回落到 A 才算「在播 A」
+    try { if (idx !== abStart) { idx = abStart; paint(); } } catch (e) {}
     launch(abStart, my, true);
     return;
     }
