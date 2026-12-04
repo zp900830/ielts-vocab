@@ -150,19 +150,25 @@ test.describe('3.0 随身听（M4，PRD §7）', () => {
     await expect(page.locator('.ls-art')).toContainText('校园与文化');
   });
 
-  /* §7.6 核心锁：听一段后——精读次数/熟练度一个字不许动，收听账要动。
-     夹具特意让「听的那几句」是**还没精读过的**句子：若收听误走了 contact（onSentenceComplete），
-     everRead/progress 会被抬起来，这条立刻红。 */
-  test('§7.6 分开记账：收听不改精读句数/熟练度，只改收听数据', async ({ page }) => {
+  /* 2026-12-04 用户改口径：「随身听播放的也算到任务量里」——
+     旧 §7.6「收听只记收听账、绝不碰精读」作废（那套是为了防口袋连播把 everRead 刷穿，
+     现在用户明确要听=读）。新锁两件事：
+     ① 听一句 = 精读一句：reps / everRead / 日账 sentDone 一起涨（任务量的分子就在这份账上）；
+     ② 一句一天只计一次：同一句再听一遍不许再涨（循环 N 遍、A-B 回绕共用这条闸）。
+     夹具仍让「听的那几句」是还没精读过的句子 —— 涨只能来自收听这条新链路。 */
+  test('随身听计入任务量：听一句算读过一句，同一句当天只计一次', async ({ page }) => {
     await stubData(page, TWO);
     await gotoListen(page);
     await page.evaluate(() => { TASK.resetV2(); TASK.initPlan(15); });
     await page.evaluate(() => TASK.listenOpen(0));
-    const before = await page.evaluate(() => ({
+    const snap = () => page.evaluate(() => ({
       reps: TASK.repsOf(0), prog: APP3.articleStat(0).progress, ever: APP3.articleStat(0).ever,
       sentDone: (TASK.state().daily as Record<string, { sentDone?: number }>)[ShadowPlan.dayKey(Date.now(), 4)]?.sentDone || 0,
       listen: TASK.listenStat().totalSents,
+      listenMs: TASK.listenStat().totalMs,
+      last: TASK.listenStat().last[0] || 0,
     }));
+    const before = await snap();
     expect(before.ever, '基线：这一篇还没精读过').toBe(0);
     expect(before.listen).toBe(0);
 
@@ -173,20 +179,28 @@ test.describe('3.0 随身听（M4，PRD §7）', () => {
       await page.evaluate(() => TASK.listenSetTickForTest(Date.now() - 90000));  // 每句前拨慢 90s → 3 句 ≈ 4.5 分钟
       await finishSpeak(page);
     }
-    const after = await page.evaluate(() => ({
-      reps: TASK.repsOf(0), prog: APP3.articleStat(0).progress, ever: APP3.articleStat(0).ever,
-      sentDone: (TASK.state().daily as Record<string, { sentDone?: number }>)[ShadowPlan.dayKey(Date.now(), 4)]?.sentDone || 0,
-      stat: TASK.listenStat(),
-    }));
-    // 精读口径：一个字不动
-    expect(after.reps, '精读次数不许被收听刷').toBe(before.reps);
-    expect(after.prog, '熟练度不许被收听刷').toBe(before.prog);
-    expect(after.ever, '通读句数不许被收听刷').toBe(before.ever);
-    expect(after.sentDone, '日账 sentDone 不许被收听刷').toBe(before.sentDone);
-    // 收听账：动了
-    expect(after.stat.totalSents, '收听句数要动').toBeGreaterThanOrEqual(3);
-    expect(after.stat.totalMs, '收听时长要动').toBeGreaterThan(0);
-    expect(after.stat.last[0], '最近收听要更新').toBeGreaterThan(0);
+    const after = await snap();
+    // 精读账：跟着涨（这就是「算到任务量里」）
+    expect(after.reps, '听一句要记一次精读次数').toBeGreaterThan(before.reps);
+    expect(after.ever, '通读句数要涨：听了就算读过这句').toBeGreaterThan(before.ever);
+    expect(after.sentDone, '日账 sentDone（任务量分子）要涨').toBeGreaterThan(before.sentDone);
+    // 收听账：也照涨（两本账并存，谁也不替代谁）
+    expect(after.listen, '收听句数要动').toBeGreaterThanOrEqual(3);
+    expect(after.listenMs, '收听时长要动').toBeGreaterThan(0);
+    expect(after.last, '最近收听要更新').toBeGreaterThan(0);
+
+    // 同一句再听一遍（第 1 句）→ 精读账不再涨，收听账照涨
+    await page.evaluate(() => TASK.listenSeek(0));
+    // 回听要等这一句真被重新发起（seek → playFrom 是手势链，录音笔里才有新回调可兑现）
+    await expect.poll(() => page.evaluate(() => ((window as unknown as { __cbs: unknown[] }).__cbs || []).length), { timeout: 5000 }).toBeGreaterThan(0);
+    await finishSpeak(page);
+    const again = await snap();
+    expect(again.reps, '同一句当天听第二遍不再 +reps').toBe(after.reps);
+    expect(again.sentDone, '同一句当天听第二遍不再涨任务量').toBe(after.sentDone);
+    /* 收听账在这条里只锁「不被误清零」（回听照实 +1 需要真播放链的 onend；录音笔下 seek 会 bump
+       speakToken，预取回调按代际丢弃，这里兑现到的未必是这一句 —— 收听账的累加由
+       「学习数据页随身听块」与 listen-ux 那几条专门锁）。 */
+    expect(again.listen, '收听账不许被回听抹掉').toBeGreaterThanOrEqual(after.listen);
   });
 
   test('学习数据页随身听块读到的是真收听数据（不是占位）', async ({ page }) => {

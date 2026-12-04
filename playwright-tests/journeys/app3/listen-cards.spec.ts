@@ -6,9 +6,10 @@ import { test, expect } from '../../fixtures';
 import { waitShadowReady } from '../../utils/app-ready';
 
 declare const TASK: {
-  listenState(): { a: number; idx: number; total: number; playing: boolean; text: string; src: string; todayPos: number; todayTotal: number; loop: number };
+  listenState(): { a: number; idx: number; total: number; playing: boolean; text: string; src: string; todayPos: number; todayTotal: number; loop: number; g: number };
   listenCards(): { idx: number; g: number; keys: string[]; count: number; html: string };
   listenSentenceStep(d: number): void;
+  listenJumpTo(g: number): void;
   listenToggle(): void;
   listenStep(d: number): void;
 };
@@ -266,15 +267,47 @@ test.describe('随身听 · 本句单词卡抽屉（方案 B）', () => {
         clear: b.top - r.bottom,
         headClear: r.top - (p.top + fade),
         occ: Math.round(occ),
+        // 2026-12-04 起非当前行只留英文，各行高差变大：3 句短夹具切到第 2 句时，
+        // 内容总高不足以让当前句居中（clamp 到底），off 会差十几像素 —— 那时「已到底」就是正解。
+        atEnd: rollEl.scrollHeight - rollEl.clientHeight - rollEl.scrollTop < 1.5,
       };
     });
     const g0 = await cur.getAttribute('data-g');
     await page.locator('#lcMini .mb-next').click();
     await expect.poll(() => roll.locator('.mb-row.cur').getAttribute('data-g'), { timeout: 2000 }).not.toBe(g0);
-    await expect.poll(async () => (await placement()).off, { timeout: 2000 }).toBeLessThan(6);
+    await expect.poll(async () => {
+      const x = await placement();
+      return x.off < 6 || x.atEnd;
+    }, { timeout: 2000 }).toBe(true);
     const g1 = await placement();
     expect(g1.clear, '当前句整句在按钮之上，不被玻璃键压住').toBeGreaterThanOrEqual(0);
     expect(g1.headClear, '当前句的头一行不许落进 mask 渐隐带').toBeGreaterThanOrEqual(0);
+  });
+
+  /* 2026-12-04 用户：「底部字幕应该是滚动效果，类似听歌的 app」——
+     歌词形态 = 上下文行只有歌词本身（英文）、当前行展开全部信息；
+     并且歌词可以点：点哪句就唱哪句。 */
+  test('歌词形态：上下文行只留英文，点任意一行跳到那句', async ({ page }) => {
+    await stubData(page, CARDS);
+    await gotoListen(page);
+    await page.evaluate(() => { document.getElementById('lcMini')!.classList.add('show'); });
+    await page.waitForTimeout(350);
+    // 当前行：英文 + 行内词义 + 译文 都在
+    const cur = page.locator('#lcMini .mb-row.cur');
+    await expect(cur.locator('.sent')).toBeVisible();
+    await expect(cur.locator('.sent-zh')).toBeVisible();
+    // 上下文行：译文与行内词义都不显示（display:none），只留英文
+    const other = page.locator('#lcMini .mb-row:not(.cur)').first();
+    await expect(other).toHaveCount(1);
+    await expect(other.locator('.sent-zh')).toHaveCSS('display', 'none');
+    expect(await other.locator('.gl').evaluateAll((els) => els.every((e) => getComputedStyle(e).display === 'none'))).toBe(true);
+    // 点第 3 行 → 落到那一句
+    const target = page.locator('#lcMini .mb-row').nth(2);
+    const g = Number(await target.getAttribute('data-g'));
+    await target.click();
+    await expect.poll(() => page.evaluate(() => TASK.listenState().g), { timeout: 5000 }).toBe(g);
+    await expect.poll(() => page.evaluate(() =>
+      document.querySelector('#lcMini .mb-row.cur')?.getAttribute('data-g')), { timeout: 5000 }).toBe(String(g));
   });
 
   test('辨析展开：默认一行简单记；点开展开无横向溢出', async ({ page }) => {

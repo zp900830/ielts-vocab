@@ -836,6 +836,19 @@
     mb('.mb-prev', () => { try { TASK.listenSentenceStep(-1); } catch (e) {} });
     mb('.mb-next', () => { try { TASK.listenSentenceStep(1); } catch (e) {} });
     mb('.mb-play', () => { try { TASK.listenToggle(); } catch (e) {} });
+    /* 歌词点选（2026-12-04「类似听歌 app 的滚动字幕」）：听歌 app 的歌词点哪句就唱哪句。
+       挂委托在 .mb-rows 上 —— 整表会被 listenRoll 重渲，容器本身不变。
+       落点走 TASK.listenJumpTo：它已经处理好「今日任务范围内保持队列 / 范围外切回全部」
+       两档（同快速跳转弹窗的一条路），这里不另开分支。 */
+    if (E.rows) {
+      E.rows.addEventListener('click', (e) => {
+        const row = e.target && e.target.closest ? e.target.closest('.mb-row') : null;
+        if (!row) return;
+        const g = Number(row.getAttribute('data-g'));
+        if (!Number.isFinite(g)) return;
+        try { TASK.listenJumpTo(g); } catch (err) {}
+      });
+    }
   }
   // iOS 真机：overflow:hidden 锁不住橡皮筋滚动。抽屉开时，非抽屉内容区的 touchmove 一律吃掉；
   // 抽屉内容区（.dw-body）放行。click 不受影响。
