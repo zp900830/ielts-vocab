@@ -3058,14 +3058,27 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
     mask-image: linear-gradient(transparent 0, #000 var(--lc-fade-top), #000 calc(100% - var(--lc-fade-bot)), transparent); }
   /* 抽屉开时字幕窗收矮那条已挪进下面 @media (min-width: 701px)：窄屏 2026-10-07 起
      抽屉开着也要看全三行英文 + 一句译文，不再收矮。 */
-  #lcMini .mb-row { padding: 3px 4px; }
+  #lcMini .mb-row { padding: 3px 4px; cursor: pointer; }
   /* 字号（2026-12-04 用户：「下方的滚动字幕，文字需要再大一点。大屏根本看不清」）：
      手机档 15 → 16（有宽度约束，只加一档）；桌面档另给 20（下面 @media 701 里），
      译文与行内词义同步 +2 左右，别让注释比正文还小到看不清。 */
-  #lcMini .mb-row .sent { cursor: default; font-size: 16px; line-height: 1.55; }
+  #lcMini .mb-row .sent { font-size: 16px; line-height: 1.55; }
   @media (hover: hover) { #lcMini .mb-row .sent:hover { background: none; } }
   #lcMini .mb-row .gl { font-size: 12px; }
   #lcMini .mb-row .sent-zh { font-size: 13px; margin-top: 1px; }
+  /* 当前行的译文轻淡入（2026-12-04 滚动歌词）：切句那一刻这一行会从「只有英文」长成
+     「英文 + 词义 + 译文」，硬切像字幕跳了一下；补 0.22s 淡入，滚动与展开同时发生。 */
+  #lcMini .mb-row.cur .sent-zh { animation: lcZhIn .22s var(--ease-move) both; }
+  @keyframes lcZhIn { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { #lcMini .mb-row.cur .sent-zh { animation: none; } }
+  /* ---- 滚动歌词（2026-12-04 用户：「底部字幕应该是滚动效果，类似听歌的 app」）----
+     听歌 app 的歌词长这样：上下文行只留歌词本身、颜色淡；当前行展开全部信息、居中。
+     原来每行都带行内词义 + 译文（长句一行 100px 高），156px 的窗只装得下一句半 ——
+     切句时看到的是「一坨字往上顶」，没有连续滚动的歌词感。
+     现在非当前行只留英文：行高回到 30px 上下，一屏能看四五句上下文，
+     滚动距离也变成「一行」而不是「一句」。 */
+  #lcMini .mb-row:not(.cur) .gl,
+  #lcMini .mb-row:not(.cur) .sent-zh { display: none; }
   /* 非当前句原来压到 .42：掺在 20px 正文里几乎成了淡影（用户「看不清」的另一半）。
      .55 仍能把当前句（薄荷高亮 + 实色）顶出来，但上下句还读得出来。 */
   #lcMini .mb-row:not(.cur) { opacity: .55; }
@@ -3080,7 +3093,9 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
      而 156 减掉 46px 键高只剩 98px 净带，居中后头一行被裁 16px 又落进渐隐带 —— 「看不清」
      就是这么来的。200 的净带是 [12, 154] = 142px，够到五行英文 + 一句译文。 */
   @media (max-width: 700px) {
-    #lcMini .mb-roll { height: 200px; }
+    /* 200 → 240（2026-12-04 滚动歌词）：非当前行只留英文后一行约 25px，
+       净带 = 240 − 被三键压住的 58 = 182，正好「当前句完整（英文 + 词义 + 译文）+ 上下各两三句」。 */
+    #lcMini .mb-roll { height: 240px; }
     #lcMini .mb-rows { padding-bottom: 64px; }
     /* z-index 不是可选项：.mb-roll 有 mask-image ⇒ 自成一个层叠上下文，和绝对定位的按钮行
        同处 z=0，于是按源码顺序决胜 —— DOM 里窗口排在按钮之后，字幕会把三颗键整个盖住、
@@ -3109,7 +3124,10 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
     #lcMini .mb-row .sent { font-size: 20px; line-height: 1.6; }
     #lcMini .mb-row .gl { font-size: 14px; }
     #lcMini .mb-row .sent-zh { font-size: 15.5px; margin-top: 2px; }
-    #lcMini .mb-roll { flex: 1; min-width: 0; height: 156px; padding-inline: 150px; text-align: center; }
+    /* 高度随视口走（2026-12-04 滚动歌词）：156 → clamp(168, 26vh, 240)。
+       小窗口（600 高）只给 168，别把播放卡挤没了；1080 的大屏给到 240，
+       一屏能看四五句歌词。非当前行只留英文，所以这个高度装得下。 */
+    #lcMini .mb-roll { flex: 1; min-width: 0; height: clamp(168px, 26vh, 240px); padding-inline: 150px; text-align: center; }
     /* 桌面抽屉开着时窗口收矮那条（96 → 76 + 摘 mask）2026-12-04 整段删掉：
        抽屉已经改挂底部、下缘紧贴迷你条，遮罩上方留着整块可点带，不再需要用「收矮字幕窗」
        给遮罩让位；而大屏恰恰是「抽屉开着一遍看卡片一遍看字幕」的主场景，收成单行等于白改。 */
@@ -3142,6 +3160,17 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
   }
   /* ---- 单词卡容器（行内 notebar 与 nb-table 对比表直接复用精读类） ---- */
   #lcDrawer .lc-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  /* 落单卡跨满整行（2026-12-04 UI 走查）：本句目标词是奇数时，最后一张卡只剩半行，
+     402px 宽的格子里写「term n. 术语」、右半边空着，像漏了一张卡。
+     跨满后与句下词卡 `.nb-lone` 同一个口径；手机档只有 1 列，这条是无操作。 */
+  /* 写 2n+1 而不是 odd：CSSOM 序列化会把 odd 写成 2n+1，css-integrity 是逐字比对
+     （源码有、CSSOM 没有 = 判定被解析器吞了）。 */
+  #lcDrawer .lc-grid > .wcard:last-child:nth-child(2n+1) { grid-column: 1 / -1; }
+  #lcDrawer .lc-grid > .wcard { transition: background-color var(--t-hover) var(--ease-move); }
+  @media (hover: hover) { #lcDrawer .lc-grid > .wcard:hover { background: rgba(255,255,255,.72); } }
+  @media (hover: hover) { body.dark #lcDrawer .lc-grid > .wcard:hover { background: rgba(255,255,255,.09); } }
+  /* 瘦身卡音标：与词同基线、灰一档，排在词与词义之间 */
+  #lcDrawer .wc-ph { font-size: 12px; color: var(--muted); letter-spacing: .01em; white-space: nowrap; }
   #lcDrawer .wcard { min-width: 0; padding: 16px 18px; background: rgba(255,255,255,.55);
     -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
     border: 1px solid rgba(255,255,255,.65); box-shadow: inset 0 1px 0 rgba(255,255,255,.85), 0 3px 12px rgba(20, 45, 38, .05);
@@ -6019,14 +6048,16 @@ let listenOn = false;
     } catch (e) {}
     speak(sentText(sents[i]), () => {
     if (!playing || my !== speakToken) return;
-    /* 自由/随身听模式：随身听记独立收听账（§7.6，不碰精读）；任务外的自由播放不再记接触
-       （2026-09-28 用户改口径：任务量只许任务内涨，v2.0「自由播放记接触」口径作废）。
+    /* 自由/随身听模式：随身听记收听账 +（2026-12-04 起）同时计入今日任务量。
+       旧口径「任务量只许任务内涨」已由用户这轮改掉：听的也算学过，但一句一天只计一次
+       （listenCount 内部按 readToday2 卡闸，循环/回绕都不会重复涨）。
        任务模式由手动按钮计数（taskSentenceFinished），这里不重复。 */
     try {
       if (!TASK.active) {
         const gi = (currentChapter < 0) ? i : chapterSentStart + i;
         if (listenOn) {
           if (TASK.listenTick) TASK.listenTick(gi);
+          try { if (TASK.listenCount) TASK.listenCount(gi); } catch (e) {}
           /* 连播：高亮跟到下一句。真播时 onstart 也会设 idx，这里先设是为了
              「一句放完 → 下一句」在 headless（speak 被 stub、onstart 不触发）里也可验证。 */
           idx = i + 1;
@@ -7906,7 +7937,13 @@ let listenOn = false;
           // 无 note/cmp 的瘦身卡：卡体就是词+词义，词义升级为主文案
           const slim = (!noteHtml && !cmpHtml) ? ' wcard-slim' : '';
           keys.push(k);
+          /* 瘦身卡补音标（2026-12-04 UI 走查）：没有 note/cmp 的卡体只有「词 + 词义」，
+             402px 宽的格子里右半边是空的，看着像漏了内容。音标是随身听最该有的一条 ——
+             戴着耳机看到生词，先想知道怎么念。口音跟全局 accent 走（与精读同源 glossPhon）。 */
+          let ph = '';
+          if (slim) { try { ph = glossPhon(k) || ''; } catch (e) { ph = ''; } }
           parts.push(`<article class="wcard${slim}"><header class="wc-head"><b class="wc-word">${esc(k)}</b>` +
+            (ph ? `<span class="wc-ph">${esc(ph)}</span>` : '') +
             `<span class="wc-gloss">${esc(info.m || '')}</span></header>${noteHtml}${cmpHtml}</article>`);
         }
         const n = keys.length;
@@ -8257,6 +8294,35 @@ let listenOn = false;
       }
       function listenLast(a) { return loadArticleStats().listen.last[a] || 0; }
       function listenSetTickForTest(ts) { _listenTick = ts; }
+      /* ---- 随身听也算「今天读过」（2026-12-04 用户：「随身听播放的也算到任务量里」）----
+         旧口径（2026-09-28 起）是收听**只记收听账**、绝不碰精读，怕口袋连播把
+         everRead（通读完成度 ×40%）刷穿。用户现在明确要求「听的也算任务量」，这条红线随之作废。
+         记账走**任务模式同一条链**（markRoundSeen → recordRep → bumpArticleRep → lastRead）：
+         只换个入口，账本不分叉 —— 「今天 N/M 句」、任务收工闸、通读完成度、SRS 排期、
+         正文点亮全部按同一份 ROOT2 账走。
+         三道闸防虚高：
+           ① 一句一天只计一次（readToday2 判）：循环 3 遍、A-B 回绕、反复回听都不再涨；
+              与引擎「同 w|s|day 只记一次接触」同源。
+           ② 任务模式不进来：那边由 taskSentenceFinished 记账，两处都记会一句话记两次。
+           ③ 分母不动：任务量分母还是当天快照 plannedDay()，听多了只体现在「多读」上。 */
+      function listenCount(gi) {
+        if (taskMode) return false;
+        if (!plan || !prog) return false;
+        if (!Number.isFinite(gi) || gi < 0 || gi >= SENT_RAW.length) return false;
+        try { if (readToday2(gi)) return false; } catch (e) {}
+        try {
+          markRoundSeen(gi);                       // 本轮 x/y（今日面板）
+          recordRep(gi, { deferDim: true });       // reps + 词级接触（readDone）→ 新账的 lastReadAt / sentDone
+          bumpArticleRep(artOfSentGlobal(gi));     // 按篇账（数据页「本篇读过几次」）
+          let s = prog.sentences[gi];
+          if (!s) { s = { reps: 0, phase: 'new', nextDue: 0, lastRead: 0 }; prog.sentences[gi] = s; }
+          if (!(s.lastRead >= startOfToday())) s.lastRead = Date.now();   // 变暗 = 播完那一下（与任务模式同口径）
+          saveProg();
+          updateMarkers();
+        } catch (e) { return false; }
+        try { updateBtn(); } catch (e) {}
+        return true;
+      }
 
       /* ============ v2：单一事件根（真值只有一份） ============
          老的 prog.sentences 要撑到任务流程接上为止（计划 Task 7，两步制见 2026-09-22 规格），所以现在是
@@ -11481,7 +11547,7 @@ let listenOn = false;
           return listenPlayGlobal(gi);
         },
         listenLeave, listenMiniStop: listenStop,
-        listenState, listenCards, listenRoll, listenCardsPref, listenCardsPrefSet, listenStat, listenLast, listenTick, listenFlush, listenSetTickForTest,
+        listenState, listenCards, listenRoll, listenCardsPref, listenCardsPrefSet, listenStat, listenLast, listenTick, listenCount, listenFlush, listenSetTickForTest,
         get listenTickMs() { return _listenTick; },   // 测试锁：跨场清零（①②③④）读这根指针
         pauseListenTick: function () { _listenTick = 0; },   // 暂停时把收听计时清零（togglePlay 调，见上）
         get listenArticle() { return _listenArticle; },
@@ -11582,7 +11648,16 @@ let listenOn = false;
                变化点清 _cachedPlan，下一次进来自然重装（与今日面板/任务条同一套失效纪律）。 */
             let done = 0, planned = 0;
             q.forEach(function (x) { if (artOfSentGlobal(x.i) !== a) return; planned++; if (readToday2(x.i)) done++; });
-            return { planned: planned, done: done };
+            /* 队列外今天也读过的（2026-12-04 随身听计入任务量）：随身听默认按整篇顺序播，
+               大量句子不在「引擎挑出来的今日队列」里 —— 只听不按队列走的话，分子永远不动，
+               卡片会出现「今天全局 4/36、这张卡 0/36」的自相矛盾。
+               分子取 max(队列内已读, 本篇今天读过的句数) 再夹到分母：听整篇 = 这张卡走满，
+               不会因为超额写成 232/36。分母不变，仍是「今天这一篇排到几句」。 */
+            let todayRead = 0;
+            try {
+              window.ShadowPlan.articleScope(SECTIONS, a).forEach(function (i) { if (readToday2(i)) todayRead++; });
+            } catch (e) {}
+            return { planned: planned, done: Math.min(Math.max(done, todayRead), planned) };
           } catch (e) { return { planned: 0, done: 0 }; }
         },
         // 事件流「安全合并」的对照实验：先冻住派生状态 → 合并 → 重放 → 再比。
