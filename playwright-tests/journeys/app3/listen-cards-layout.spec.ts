@@ -1,13 +1,14 @@
 /* 2026-10-07 用户多轮截图（全部 390×844 量）锁这几件事：
    ① 「本句单词卡」入口从右下挪到右上（与「随身听」大标题同一行）—— 原来压在
-      「展开全文」上；② 展开态单词卡挂**顶部**，迷你条沉到底：字幕窗在上、三键在右下；
+      「展开全文」上；② 展开态单词卡挂**底部、紧贴沉底迷你条上沿**（2026-12-04 用户
+      「单词卡在最上、字幕最下不方便看」后从顶挂改回底挂），迷你条沉到底：字幕窗在上、三键在右下；
       ③ 字幕窗加高到「三行英文 + 一句译文」，三颗玻璃键浮在它下沿；
    ④ 句序号只留抽屉标题一处（迷你条左下角 → 字幕窗角标 → 全部撤掉，用户：「这是重复信息」），
       标题本身改成「第 xx / xxx 句」+ 目标词数量胶囊（复用文章头部那颗琥珀 .r-badge）；
    ⑤ 移动端抽屉开着 = 一整屏阅读面，底部 TabBar 整条隐藏，迷你条落到屏底；
-   ⑥ PC 端（1280）三键靠右 + 字幕整条真居中；
-   ⑦ 抽屉与「展开全文阅读」两处收起键同一个类、同一个矩形（390 实测两枚都是右 357 / 上 15 / 58×30）；
-   ⑧ PC 档同档口径：两枚各自贴住本条栏右缘、顶边一致（两条栏宽度本就不同，不谈像素重合）；
+   ⑥ PC 端（1280）三键靠右 + 字幕整条真居中 + 正文 20px（2026-12-04：大屏 15px 看不清）；
+   ⑦ 抽屉与「展开全文阅读」两处收起键同一个类 + 同一套视觉（底挂后落点不再重合，见 ⑦ 内注）；
+   ⑧ PC 档同档口径：两枚各自贴住本条栏右缘；
    ⑨ 展开态顶栏标题的左内距（照抄 .reader-head 时把垫返回键的 6px 一起抄了过来，标题压进圆弧）。 */
 import { test, expect } from '../../fixtures';
 import { waitShadowReady } from '../../utils/app-ready';
@@ -83,7 +84,7 @@ async function probeCollapse(page: import('@playwright/test').Page, sel: string)
   return page.locator(sel).evaluate(collapseProbe);
 }
 
-test.describe('随身听单词卡：入口右上 + 抽屉顶挂 + 迷你条沉底', () => {
+test.describe('随身听单词卡：入口右上 + 抽屉底挂贴字幕 + 迷你条沉底', () => {
   test('① 入口在右上角，与标题同行，不压播放卡', async ({ page }) => {
     await gotoListen(page);
     const geo = await page.evaluate(() => {
@@ -99,7 +100,7 @@ test.describe('随身听单词卡：入口右上 + 抽屉顶挂 + 迷你条沉�
     expect(geo.fab.b, '不许压到播放卡的展开键').toBeLessThan(geo.expand.y);
   });
 
-  test('② 展开态：抽屉顶挂、迷你条沉底三键贴右，标题「第 N / M 句」+ 目标词胶囊', async ({ page }) => {
+  test('② 展开态：抽屉底挂贴字幕条、迷你条沉底三键贴右，标题「第 N / M 句」+ 目标词胶囊', async ({ page }) => {
     await gotoListen(page);
     await page.locator('#lcFab').click();
     await expect(page.locator('#lcDrawer')).toHaveClass(/open/);
@@ -128,9 +129,12 @@ test.describe('随身听单词卡：入口右上 + 抽屉顶挂 + 迷你条沉�
         chipGapToTitle: Math.round(cr.left - title.right),
       };
     });
-    expect(geo.drawer.y, '单词卡挂顶部').toBeLessThanOrEqual(1);
-    expect(geo.drawer.b, '顶挂抽屉不许吃掉整屏').toBeLessThan(844 * 0.8);
-    expect(geo.drawer.b, '抽屉不许盖住沉底迷你条（盖住就点不到切句键）').toBeLessThanOrEqual(geo.mini.y + 1);
+    /* 2026-12-04 用户：「单词卡在最上、字幕最下，有点不太方便看」—— 抽屉从顶挂改回底挂，
+       而且不再沉到屏底：下缘紧贴沉底迷你条（字幕 + 三键）的上沿，两块连成一片。
+       原来的两条断言（drawer.y ≤ 1 / drawer.b < 844×0.8）锁的正是被撤掉的顶挂形态。 */
+    expect(geo.drawer.b, '抽屉下缘贴在迷你条顶边上').toBeLessThanOrEqual(geo.mini.y + 1);
+    expect(geo.drawer.b, '两者是一条边贴着的，中间不许漏缝').toBeGreaterThanOrEqual(geo.mini.y - 1);
+    expect(geo.drawer.y, '不再顶挂：抽屉从屏幕下半区往上升').toBeGreaterThan(40);
     expect(geo.mini.b, '抽屉开着 = 底栏整条隐藏，迷你条落到视口底（见 ⑤）').toBeGreaterThanOrEqual(843);
     expect(geo.roll.y, '字幕窗在按钮行上面').toBeLessThan(geo.bar.y);
     expect(geo.next.r, '三键在右').toBeGreaterThan(390 - 60);
@@ -273,7 +277,7 @@ test.describe('随身听单词卡：入口右上 + 抽屉顶挂 + 迷你条沉�
      同一个矩形（右缘 / 顶边 / 宽高）实测重合，不是「都在右边大概那个位置」。
      两处不同容器（居中玻璃胶囊 vs 通栏面板）能重合，靠的是抽屉在手机档把胶囊那 18px 窗距
      补进右内距、并把顶边对齐到 8+1+6=15px —— 数值改动一发生这条就红，正是为了拦住「改回一套」。 */
-  test('⑦ 两处收起键：同一个类、同一个落点（右缘 / 顶边 / 尺寸实测重合）', async ({ page }) => {
+  test('⑦ 两处收起键：同一个类、同一套视觉（各自贴住本条栏右缘）', async ({ page }) => {
     await gotoListen(page);
     await page.locator('#lcFab').click();
     await expect(page.locator('#lcDrawer')).toHaveClass(/open/);
@@ -294,8 +298,10 @@ test.describe('随身听单词卡：入口右上 + 抽屉顶挂 + 迷你条沉�
     }
     expect(dw.flushRight, '抽屉那颗贴住栏右缘').toBe(0);
     expect(lt.flushRight, '展开态那颗贴住栏右缘（原先它在最左，现在挪到右端）').toBe(0);
-    expect(dw.right, '两枚收起键右缘到视口右缘重合').toBe(lt.right);
-    expect(dw.top, '顶边也同档（抽屉 15 = 胶囊 8+1+6）').toBe(lt.top);
+    /* 「位置一样」这条锁的落点断言 2026-12-04 撤掉：抽屉改挂底部（紧贴字幕条上方）、
+       展开态顶栏仍在屏幕顶部，两枚键物理上不可能再是同一个矩形。用户这一轮给的是
+       「单词卡与字幕要挨着」，落点重合与它互斥 —— 保留「同一个类 + 同一套视觉」这半，
+       位置只要求各自贴住自己那条栏的右缘。 */
     const vw = 390;
     expect(lt.right, '展开态那颗确实在右端（不是还留在左边）').toBeGreaterThan(vw / 2);
     /* C4（2026-10-07）把手机档一屏水平缘归到 16px：右缘距视口 = 16 窗距 + 1 边框 + 14 内档 = 31
@@ -355,6 +361,10 @@ test.describe('随身听迷你条 PC 端：三键靠右 + 字幕真居中', () =
         centerOff: Math.round(textMid - (mini.left + mini.width / 2)),
         overlap: bar.left < roll.right - pad,
         align: getComputedStyle(el('#lcMini .mb-roll')).textAlign,
+        fontSize: parseFloat(getComputedStyle(el('#lcMini .mb-row .sent')).fontSize),
+        zhSize: parseFloat(getComputedStyle(el('#lcMini .mb-row .sent-zh')).fontSize),
+        rollH: Math.round(roll.height),
+        drawerGap: Math.round(r('#lcDrawer').bottom - mini.top),
         curInside: (() => {
           const c = r('#lcMini .mb-row.cur');
           return c.top >= roll.top - 1 && c.bottom <= roll.bottom + 1;
@@ -367,6 +377,13 @@ test.describe('随身听迷你条 PC 端：三键靠右 + 字幕真居中', () =
     expect(g.overlap, '字幕文本列不许钻到按键底下').toBe(false);
     expect(g.align).toBe('center');
     expect(g.curInside, '当前句整句落在窗口里').toBe(true);
+    /* 2026-12-04 用户（大屏）：「下方的滚动字幕，文字需要再大一点，大屏根本看不清」——
+       15px 在 1440 宽的屏上就是蚂蚁。桌面档定 20（手机档 16，见下一条），字幕窗跟着加高，
+       译文与行内词义一起长；抽屉底边贴住字幕条顶边，两块一起看。 */
+    expect(g.fontSize, '大屏正文 ≥20px').toBeGreaterThanOrEqual(20);
+    expect(g.zhSize, '译文也跟着长（≥15px）').toBeGreaterThanOrEqual(15);
+    expect(g.rollH, '字幕窗装得下三行 20px 英文 + 一句译文').toBeGreaterThanOrEqual(140);
+    expect(Math.abs(g.drawerGap), '抽屉下缘贴着字幕条上沿').toBeLessThanOrEqual(1);
   });
 
   /* ⑧ PC 档同一件事的另一半：抽屉在 ≥900px 是居中面板（min(860px, 92vw)）、顶栏是居中胶囊
@@ -388,7 +405,7 @@ test.describe('随身听迷你条 PC 端：三键靠右 + 字幕真居中', () =
     expect(lt.inRightHalf, '展开态那颗也在右半边（不再是最左）').toBe(true);
     expect(dw.flushRight, '抽屉那颗贴住栏右缘').toBe(0);
     expect(lt.flushRight, '展开态那颗贴住栏右缘').toBe(0);
-    expect(dw.top, '顶边同档').toBe(lt.top);
+    // 顶边同档那条 2026-12-04 撤（抽屉底挂，两处不在同一条水平线上），样式口径照旧逐项比
     for (const k of ['color', 'bg', 'border', 'radius', 'fs', 'fw', 'pad', 'iconFs', 'h', 'w'] as const) {
       expect(dw[k], `第 ${k} 项两处不一致`).toBe(lt[k]);
     }
