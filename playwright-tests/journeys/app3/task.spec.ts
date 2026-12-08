@@ -20,6 +20,7 @@ declare const TASK: {
   repsOf(a: number): number;
   todayProgress(): { done: number; planned: number; left: number };
   exportBackup(): void;
+  togglePanel(): void;
 };
 declare const ShadowPlan: {
   articleScope(sections: unknown, article: number): Set<number>;
@@ -98,12 +99,13 @@ const curIdx = (page: import('@playwright/test').Page) =>
     return p ? Array.from(document.querySelectorAll('#art .sent')).indexOf(p) : -1;
   });
 
-/* 2026-12-08 用户（Safari 生成的应用）：「这个页面的返回键也失效了无法点击」。
-   症状是键看得见、点不动 —— WebKit 里 fixed + backdrop-filter 的头部在页面滚过之后，
-   命中测试偶发还算在旧位置（或落到一层透明浮层上），事件目标不是 #ttBack，onclick 不触发。
-   兜底按**坐标**判定：只要点击落在返回键矩形（外扩 12px）内，就退出任务模式。
-   这条用「透明层压在键上」复现「事件目标不是按钮」的那一半，正常点击仍走 onclick。 */
-test('返回键兜底：头部被透明层盖住/命中偏移时，点在同一坐标也能退出任务模式', async ({ page }) => {
+/* 2026-12-08 用户（Safari 生成的应用）两次报同一件事：「这个页面的返回键也失效了无法点击」，
+   而从首页「继续学」进来时尤其明显。症状是键看得见、点不动。
+   根因方向：Safari 里「fixed + 毛玻璃 + pointer-events:none 的父级」会让子键的命中盒失效，
+   事件落到下面的正文上 —— 内联 onclick 根本没机会跑，所以「写没写处理器」不是判据。
+   现在的判据是**坐标**：落在返回键矩形（外扩 14px）内就退，谁收到事件都无所谓。
+   ①②分别复现「被透明层压住」与「按键自身收不到指针事件」两种表现。 */
+test('返回键兜底 ①：头部被透明层盖住（事件落到别处）也能按坐标退出', async ({ page }) => {
   await stubData(page, SIX);
   await page.goto(`${rootUrl}/index.html#/home`);
   await waitAppReady(page);
@@ -123,6 +125,88 @@ test('返回键兜底：头部被透明层盖住/命中偏移时，点在同一�
   expect(box, '返回键要有盒子').not.toBeNull();
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
   await expect(page.locator('body'), '按坐标兜底要能退出任务模式').not.toHaveClass(/task-mode/);
+});
+
+test('返回键兜底 ②：按键自身收不到指针事件（命中失效）时，点同一坐标仍退出', async ({ page }) => {
+  await stubData(page, SIX);
+  await page.goto(`${rootUrl}/index.html#/home`);
+  await waitAppReady(page);
+  await page.evaluate(() => { TASK.resetV2(); TASK.initPlan(15); });
+  await page.reload();
+  await waitAppReady(page);
+  await page.locator('.art-card .a-open').first().click();
+  await expect(page.locator('body')).toHaveClass(/task-mode/);
+  /* 直接把这颗键从命中树里摘掉（等价于 WebKit 的「画着但点不到」）：
+     此时 elementFromPoint 落在正文上，事件目标不可能是 #ttBack，只有坐标兜底能救。 */
+  await page.addStyleTag({ content: '#ttBack{pointer-events:none!important}' });
+  const box = await page.locator('#ttBack').boundingBox();
+  expect(box, '返回键要有盒子').not.toBeNull();
+  const at = await page.evaluate(([x, y]) => {
+    const el = document.elementFromPoint(x, y) as HTMLElement | null;
+    return el ? (el.id || el.className || el.tagName) : null;
+  }, [box!.x + box!.width / 2, box!.y + box!.height / 2]);
+  expect(String(at), '这一下事件确实不在返回键上').not.toContain('ttBack');
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await expect(page.locator('body'), '坐标兜底要兜住「按键自身点不到」').not.toHaveClass(/task-mode/);
+});
+
+/* 坐标兜底不许越权（2026-12-08）：今日面板 / 词库面板 / 登录弹窗开着时，左上角那片区域属于
+   「关掉浮层」，不是「返回首页」。有浮层就整条兜底让位 —— 否则用户关个面板会被顺带扔回首页。 */
+test('坐标兜底不越权：今日面板开着时，点左上角坐标不退出任务模式', async ({ page }) => {
+  await stubData(page, SIX);
+  await page.goto(`${rootUrl}/index.html#/home`);
+  await waitAppReady(page);
+  await page.evaluate(() => { TASK.resetV2(); TASK.initPlan(15); });
+  await page.reload();
+  await waitAppReady(page);
+  await page.locator('.art-card .a-open').first().click();
+  await expect(page.locator('body')).toHaveClass(/task-mode/);
+  await page.evaluate(() => { TASK.togglePanel(); });
+  await expect(page.locator('#todayScrim')).toHaveClass(/on/);
+  const box = await page.locator('#ttBack').boundingBox();
+  expect(box, '返回键要有盒子').not.toBeNull();
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await expect(page.locator('body'), '面板开着时坐标兜底要让位').toHaveClass(/task-mode/);
+});
+
+/* 键盘出口（2026-12-08）：桌面用户指针路径全失效时，Esc 也能退出任务模式。
+   分层口径：有浮层先关浮层，其次收随身听全屏，最后才是退任务模式。 */
+test('Esc 退出任务模式（不依赖指针）', async ({ page }) => {
+  await stubData(page, SIX);
+  await page.goto(`${rootUrl}/index.html#/home`);
+  await waitAppReady(page);
+  await page.evaluate(() => { TASK.resetV2(); TASK.initPlan(15); });
+  await page.reload();
+  await waitAppReady(page);
+  await page.locator('.art-card .a-open').first().click();
+  await expect(page.locator('body')).toHaveClass(/task-mode/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('body')).not.toHaveClass(/task-mode/);
+});
+
+/* 结构锁（2026-12-08）：这两条 CSS 写法是 WebKit 命中测试的两个雷，已挪走就不许搬回来。
+   ① 头部用 left/right 0 + margin auto 居中 —— 不用百分比 translate；
+   ② 毛玻璃挂在 ::before 上 —— 父级不再同时是「有 filter 的层」和「pointer-events:none」。 */
+test('返回键结构锁：头部无 transform、毛玻璃在 ::before 上', async ({ page }) => {
+  await stubData(page, SIX);
+  await page.goto(`${rootUrl}/index.html#/home`);
+  await waitAppReady(page);
+  await page.evaluate(() => { TASK.resetV2(); TASK.initPlan(15); });
+  await page.reload();
+  await waitAppReady(page);
+  await page.locator('.art-card .a-open').first().click();
+  await expect(page.locator('body')).toHaveClass(/task-mode/);
+  const s = await page.evaluate(() => {
+    const el = document.getElementById('readerHead') as HTMLElement;
+    const cs = getComputedStyle(el);
+    const bf = getComputedStyle(el, '::before');
+    const pick = (o: CSSStyleDeclaration) => (o.backdropFilter || (o as unknown as { webkitBackdropFilter: string }).webkitBackdropFilter || '');
+    return { transform: cs.transform, own: pick(cs), before: pick(bf), pe: cs.pointerEvents };
+  });
+  expect(s.transform, '头部不许再用 transform 居中（WebKit 命中测试会偏）').toBe('none');
+  expect(s.own === 'none' || s.own === '', `毛玻璃不该还挂在父级（实测 ${s.own}）`).toBe(true);
+  expect(s.before, '毛玻璃要在 ::before 上').toContain('blur(22px)');
+  expect(s.pe, '父级仍保持点击穿透（子键自己 auto）').toBe('none');
 });
 
 /* 口径 A（2026-09-25 用户拍板）：任务模式里的「下一句」= 屏幕上紧挨着的下一句 ——

@@ -259,8 +259,13 @@ test.describe('D11 · 「点外面关」是一颗粒常驻监听', () => {
     });
     await stubData(page, TWO);
     await gotoListen(page);
-    expect(await page.evaluate(() => (window as unknown as { __pdLive: number }).__pdLive),
-      '常驻外点监听只有一颗').toBe(1);
+    /* 常驻的两颗（按来源数清，别写成黑盒数字）：
+       ① 五个菜单共用的「点外面关」监听 —— 这条用例守着它；
+       ② 任务模式返回键的坐标兜底（app.js bindTaskBackFallback：pointerdown 只记起点，
+          pointerup 才判「点」还是「划」，2026-12-08 加）。
+       所以先取基线，再断言「反复开关不涨」—— 这才是这条用例真正要防的泄漏。 */
+    const base = await page.evaluate(() => (window as unknown as { __pdLive: number }).__pdLive);
+    expect(base, '常驻 pointerdown 监听：菜单 1 + 返回键兜底 1，不该有第三颗').toBeLessThanOrEqual(2);
 
     /* 旧写法：每个菜单打开时挂一颗一次性 pointerdown，而它只在「自己命中」时才摘自己 ——
        菜单若是被别的路径关掉的（开关再点一下 / Esc / openModal 互斥），那颗就永久挂着。
@@ -275,6 +280,6 @@ test.describe('D11 · 「点外面关」是一颗粒常驻监听', () => {
       await expect(page.locator('#abWrap')).not.toHaveClass(/open/);
     }
     expect(await page.evaluate(() => (window as unknown as { __pdLive: number }).__pdLive),
-      '开关三轮后不该攒下监听').toBe(1);
+      '开关三轮后不该攒下监听').toBe(base);
   });
 });
