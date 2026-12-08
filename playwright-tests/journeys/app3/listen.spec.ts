@@ -21,6 +21,7 @@ declare const TASK: {
   listenExpand(): void;
   listenCollapse(): void;
   listenSeek(local: number): void;
+  listenStep(d: number): void;
   listenSetTickForTest(ts: number): void;
   repsOf(a: number): number;
   article: number | null;
@@ -135,6 +136,28 @@ test.describe('3.0 随身听（M4，PRD §7）', () => {
     await finishSpeak(page);
     await expect.poll(() => page.evaluate(() => TASK.listenState().idx), '连播要自动推进').toBe(1);
     await expect(page.locator('.ls-info')).toContainText('第 2 / 4 句');
+  });
+
+  /* 2026-12-08 用户：「退出后重新进入随身听，学习记录丢了，从这一章第一句开始」。
+     位置存 prefs.listenPos[篇]（全局句号，点句/每句播完都写），重开 app 要回到那一句；
+     篇也要回到上次那篇（listenPosAt 参与默认篇选择）。 */
+  test('重开 app：随身听回到上次那篇、那一句（不是本章第一句）', async ({ page }) => {
+    await stubData(page, TWO);
+    await gotoListen(page);
+    // 切到第 2 篇并落到第 2 句（点句即记位置）
+    await page.evaluate(() => { TASK.listenStep(1); });
+    await page.evaluate(() => { TASK.listenSeek(1); });
+    await expect.poll(() => page.evaluate(() => TASK.listenState().idx)).toBe(1);
+    expect(await page.evaluate(() => TASK.listenState().a)).toBe(1);
+    // 重开（等价于退出 Safari 应用再进）
+    await page.reload();
+    await waitShadowReady(page);
+    await page.waitForFunction(() => {
+      const v = document.getElementById('appView');
+      return !!(v && v.querySelector('.listen-page'));
+    }, undefined, { timeout: 20000 });
+    await expect.poll(() => page.evaluate(() => TASK.listenState().a), { timeout: 5000 }).toBe(1);
+    await expect.poll(() => page.evaluate(() => TASK.listenState().idx), { timeout: 5000 }).toBe(1);
   });
 
   test('篇末自动切下一篇（六篇循环）', async ({ page }) => {

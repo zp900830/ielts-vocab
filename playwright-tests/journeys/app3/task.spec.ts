@@ -98,6 +98,33 @@ const curIdx = (page: import('@playwright/test').Page) =>
     return p ? Array.from(document.querySelectorAll('#art .sent')).indexOf(p) : -1;
   });
 
+/* 2026-12-08 用户（Safari 生成的应用）：「这个页面的返回键也失效了无法点击」。
+   症状是键看得见、点不动 —— WebKit 里 fixed + backdrop-filter 的头部在页面滚过之后，
+   命中测试偶发还算在旧位置（或落到一层透明浮层上），事件目标不是 #ttBack，onclick 不触发。
+   兜底按**坐标**判定：只要点击落在返回键矩形（外扩 12px）内，就退出任务模式。
+   这条用「透明层压在键上」复现「事件目标不是按钮」的那一半，正常点击仍走 onclick。 */
+test('返回键兜底：头部被透明层盖住/命中偏移时，点在同一坐标也能退出任务模式', async ({ page }) => {
+  await stubData(page, SIX);
+  await page.goto(`${rootUrl}/index.html#/home`);
+  await waitAppReady(page);
+  await page.evaluate(() => { TASK.resetV2(); TASK.initPlan(15); });
+  await page.reload();
+  await waitAppReady(page);
+  await page.locator('.art-card .a-open').first().click();
+  await expect(page.locator('body')).toHaveClass(/task-mode/);
+  // 模拟命中偏移：一层透明浮层压在返回键上（z 高于 .reader-head 的 105）
+  await page.evaluate(() => {
+    const d = document.createElement('div');
+    d.id = '__hitCover';
+    d.style.cssText = 'position:fixed;left:0;top:0;width:180px;height:120px;z-index:9999;background:rgba(0,0,0,0)';
+    document.body.appendChild(d);
+  });
+  const box = await page.locator('#ttBack').boundingBox();
+  expect(box, '返回键要有盒子').not.toBeNull();
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await expect(page.locator('body'), '按坐标兜底要能退出任务模式').not.toHaveClass(/task-mode/);
+});
+
 /* 口径 A（2026-09-25 用户拍板）：任务模式里的「下一句」= 屏幕上紧挨着的下一句 ——
    哪怕那句的词不在今天批次（被 assemble 排除、队列里没有它）也照去，不许整句跳过。
    复现用户的局面：队列 = [0, 2, 3, …]（第 1 句的词今天已见过 → 不在批次），
