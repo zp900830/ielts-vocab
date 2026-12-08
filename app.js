@@ -446,12 +446,19 @@
     return (typeof TASK !== 'undefined' && TASK.listenLast) ? TASK.listenLast(a) : 0;
   }
   // 默认播哪篇：最近在学的那篇（= 首页「最近学习」最大的那篇）；全没动过 → 第 1 篇。
+  // 2026-12-08：再加上「随身听位置」的时间戳（prefs.listenPosAt）—— 用户点开某句、没等播完
+  // 就退出 app 时，精读 lastReadAt 与收听 last 都不动，只看那两本账会掉回第 1 篇，
+  // 位置记忆（TASK.listenPosGet）就永远套不上。
   function listenDefaultArticle() {
     let best = 0, bestAt = -1;
     for (let a = 0; a < SECTIONS.length; a++) {
       const at = articleStat(a).lastAt || 0;   // articleStat 已含收听 last（§7.5）
       if (at > bestAt) { bestAt = at; best = a; }
     }
+    try {
+      const recent = (typeof TASK !== 'undefined' && TASK.listenRecentArticle) ? TASK.listenRecentArticle() : null;
+      if (recent && recent.a >= 0 && recent.a < SECTIONS.length && recent.at > bestAt) return recent.a;
+    } catch (e) {}
     return best;
   }
   // 篇内本地下标 → 段号 → 「卷」号（复用单词本的 volNo，同一判据）。
@@ -1956,6 +1963,36 @@
   }
   window.addEventListener('resize', () => { try { positionListenMini(); } catch (e) {} });
   window.APP3 = Object.assign(window.APP3, { updateListenFab });
+
+  /* 任务模式返回键兜底（2026-12-08 Safari PWA 报障：「这个页面的返回键也失效了无法点击」）。
+     正常走 #ttBack 的 onclick；这条按**坐标**判定，专治 WebKit 上「看得见、点不动」：
+     fixed + backdrop-filter 的头部在页面滚过之后，命中测试可能把事件算到别的元素上，
+     closest('#ttBack') 永远拿不到，onclick 也就不会触发。
+     只在事件目标不是按钮本身时兜底，正常点击不会跑第二遍。 */
+  (function bindTaskBackFallback() {
+    let last = 0;
+    const hit = (x, y) => {
+      const b = document.getElementById('ttBack');
+      if (!b || !document.body.classList.contains('task-mode')) return false;
+      const r = b.getBoundingClientRect();
+      const pad = 12;   // 与 .back::after 的 -9 外扩同档，再留 3px 给 Safari 的亚像素
+      return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+    };
+    const go = (e) => {
+      if (!document.body.classList.contains('task-mode')) return;
+      const t = e.target;
+      if (t && t.closest && t.closest('#ttBack')) return;   // 正常路径：onclick 自己会跑
+      const p = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]) || e;
+      if (p == null || p.clientX == null) return;
+      if (!hit(p.clientX, p.clientY)) return;
+      const now = Date.now();
+      if (now - last < 500) return;
+      last = now;
+      try { TASK.exitTaskMode(); } catch (err) {}
+    };
+    document.addEventListener('click', go, true);
+    document.addEventListener('touchend', go, { capture: true, passive: true });
+  })();
 
   window.APP3 = Object.assign(window.APP3, { route, current: () => cur });
   window.addEventListener('hashchange', () => { route(); try { updateListenFab(); } catch (e) {} });

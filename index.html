@@ -2104,7 +2104,10 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
   /* —— 文章内：主站 .reader-head（fixed 玻璃胶囊 + 滚动收缩）—— */
   .task-top { display: none; }
   body.task-mode .task-top { display: block; }
-  .reader-head { position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+  /* translateZ(0)（2026-12-08 Safari PWA 报障）：带 backdrop-filter 的 fixed 头部在
+     WebKit 里是独立合成层，页面滚过之后偶发命中测试还停在旧位置 ——「键看得见、点不动」。
+     提成自己的合成层能让命中盒跟绘制一起走；不改变 left:50% 那套居中。 */
+  .reader-head { position: fixed; top: 12px; left: 50%; transform: translateX(-50%) translateZ(0);
     width: min(1084px, calc(100% - 36px)); z-index: 105; display: flex; align-items: center; gap: 5px;
     padding: 6px 14px 6px 6px;
     background: rgba(255,255,255,.42); -webkit-backdrop-filter: var(--iel-blur); backdrop-filter: var(--iel-blur);
@@ -2134,7 +2137,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
      上下都是头部留白，不压别的键。
      横向不跟着加：胶囊是文字键，缩完仍 ≥44 宽；左右外扩会压到隔壁那颗，所以竖向规则一律写两个值。
      tr-msw 不在这排里：手机档那条 -12px 0（见 @media 排的注释）对缩完的 21px 盒已经给到 45。 */
-  .back { pointer-events: auto; border: 1px solid var(--iel-line); background: #fff; border-radius: 50%;
+  .back { pointer-events: auto; touch-action: manipulation; border: 1px solid var(--iel-line); background: #fff; border-radius: 50%;
     width: 30px; height: 30px; padding: 0; font-size: 15px; line-height: 1; color: var(--iel-ink2);
     flex: none; display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative;
     transition: width var(--iel-t), height var(--iel-t), font-size var(--iel-t); }
@@ -6170,6 +6173,9 @@ let listenOn = false;
     try { if (hadQueue) speechSynthesis.cancel(); } catch (e) {}
     try { if (typeof CLOUD !== 'undefined') CLOUD.stop(); } catch (e) {}
     idx = i; playing = true; launchedUpTo = i - 1;
+    /* 随身听位置（2026-12-08）：点句/seek 立刻落地，用户点完就退出也能记住。
+       只在随身听上下文里写 —— 任务模式的学习位置另有 savePos，两边不串。 */
+    try { if (TASK.listenCtxActive && TASK.listenCtxActive()) TASK.listenPosSet(currentChapter, chapterSentStart + i); } catch (e) {}
     lockScreen();
     syncSeek(i);
     paint();
@@ -7996,6 +8002,49 @@ let listenOn = false;
         document.body.classList.add('listen-page');
         _listenTick = _listenTick || Date.now();
       }
+      /* ---- 随身听播放位置（2026-12-08 用户：「退出后再进来，直接从这一章第一句开始了」）----
+         位置存 prefs.listenPos[篇] = 全局句号（**不**进 LS_ARTICLE 那份按篇账：它的上云合并是
+         单调 max，位置不是单调量，回听会把对端顶到更远的句子上）。
+         写：playFrom（手动点/seek 立刻落地）+ listenTick（连播每句播完续写）。
+         读：listenOpen 需要重新定位那一支里套一次。 */
+      function listenPosGet(a) {
+        try {
+          const m = readPrefs().listenPos;
+          const v = (m && typeof m === 'object') ? Number(m[a]) : NaN;
+          return Number.isFinite(v) && v >= 0 ? v : null;
+        } catch (e) { return null; }
+      }
+      function listenPosSet(a, gi) {
+        try {
+          if (a == null || a < 0 || !Number.isFinite(gi) || gi < 0) return;
+          const p = readPrefs();
+          if (!p.listenPos || typeof p.listenPos !== 'object') p.listenPos = {};
+          const samePos = p.listenPos[a] === gi;
+          /* 「最后在哪一篇」也要记（2026-12-08）：重开 app 默认篇原本只看
+             articleStat().lastAt（精读 lastReadAt ∪ 收听 last）—— 用户点开某句但没等它播完
+             就退出时这两本账都没动，默认篇会掉回第 1 篇，位置记忆等于白存。 */
+          if (!p.listenPosAt || typeof p.listenPosAt !== 'object') p.listenPosAt = {};
+          const now = Date.now();
+          const staleAt = !(Number(p.listenPosAt[a]) > 0) || (now - Number(p.listenPosAt[a]) > 60000);
+          if (samePos && !staleAt) return;        // 同一句一分钟内不重复写盘（连播每句都会调）
+          p.listenPos[a] = gi;
+          p.listenPosAt[a] = now;
+          writePrefs(p);
+        } catch (e) {}
+      }
+      /* 最近「碰过」的随身听篇（listenPosAt 最大者）。给外壳的默认篇选择用。 */
+      function listenRecentArticle() {
+        try {
+          const m = readPrefs().listenPosAt;
+          if (!m || typeof m !== 'object') return null;
+          let best = -1, at = -1;
+          for (const k in m) {
+            const v = Number(m[k]) || 0;
+            if (v > at) { at = v; best = Number(k); }
+          }
+          return (best >= 0 && at > 0) ? { a: best, at: at } : null;
+        } catch (e) { return null; }
+      }
       function listenOpen(a) {
         /* 与任务模式互斥（2026-09-25 用户截图发现 task-mode 泄漏进听书态 —— 顶栏还是「返回」
            那套）。听书是独立上下文，进来就走**完整的**任务模式退出（任务条与相关浮层一起收）
@@ -8010,6 +8059,14 @@ let listenOn = false;
           chapterSentStart = computeChapterStart(a);
           idx = -1; _paintIdx = -2;
           render();
+          /* 恢复上次听到的那一句（2026-12-08 用户：退出 app 再进随身听，直接从这一章第一句开始）。
+             只在「需要重新定位」这一支套：同一趟里从展开态收回卡片、切页回来都不该把
+             用户刚点的句子顶掉。越界/没记录就保持 -1（= 还没起播，卡片显示第 1 句的预览）。 */
+          const g = listenPosGet(a);
+          if (g != null) {
+            const local = g - chapterSentStart;
+            if (local >= 0 && local < sents.length) { idx = local; _paintIdx = -2; }
+          }
         }
         /* 收听计时**不起算**（2026-09-25 ⑦ 的另一半）：_listenTick 只由真正的播放动作
            （listenArm / listenStep / listenNextArticle）和每笔 listenTick 续。这里若把它
@@ -8273,6 +8330,9 @@ let listenOn = false;
         const day = day2();
         const ds = L.sents[day] || (L.sents[day] = {});
         ds[a] = (ds[a] || 0) + 1;
+        /* 位置也顺手落地（2026-12-08）：连播不经过 playFrom，只有这句播完才知道「听到哪」。
+           同一句重复播完也写（值相同直接 return，不写盘）。 */
+        try { listenPosSet(a, gi); } catch (e) {}
         const dt = _listenTick ? Math.min(now - _listenTick, LISTEN_MAX_MS) : 0;
         if (dt > 0) { const dm = L.ms[day] || (L.ms[day] = {}); dm[a] = (dm[a] || 0) + dt; }
         _listenTick = now;
@@ -9394,7 +9454,9 @@ let listenOn = false;
         dockAudiobar(false);
         const bar = document.getElementById('taskBar');
         if (bar) { bar.classList.remove('show'); bar.dataset.state = 'idle'; }
-        updateMarkers();
+        /* 退出链上任何一环出错都不许把「返回」卡住（2026-12-08 Safari 报障排查时的加固）：
+           后面还有 paint/route 要跑，这里抛错会让用户以为按钮没反应。 */
+        try { updateMarkers(); } catch (e) {}
         try { paint(); } catch (e) {}   // 播放条标题在任务模式里让给了任务栏，退出时要拿回来
         /* 审阅 I2：退出后首页卡片/横幅要立刻反映本次进度。renderHome 只在 hashchange/DOMContentLoaded
            跑，退任务模式不动 hash —— 不在这里补一次 route()，就要等一次导航或刷新才更新。 */
@@ -11548,6 +11610,7 @@ let listenOn = false;
         },
         listenLeave, listenMiniStop: listenStop,
         listenState, listenCards, listenRoll, listenCardsPref, listenCardsPrefSet, listenStat, listenLast, listenTick, listenCount, listenFlush, listenSetTickForTest,
+        listenPosSet: listenPosSet, listenPosGet: listenPosGet, listenRecentArticle: listenRecentArticle,
         get listenTickMs() { return _listenTick; },   // 测试锁：跨场清零（①②③④）读这根指针
         pauseListenTick: function () { _listenTick = 0; },   // 暂停时把收听计时清零（togglePlay 调，见上）
         get listenArticle() { return _listenArticle; },
