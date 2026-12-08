@@ -1964,34 +1964,90 @@
   window.addEventListener('resize', () => { try { positionListenMini(); } catch (e) {} });
   window.APP3 = Object.assign(window.APP3, { updateListenFab });
 
-  /* 任务模式返回键兜底（2026-12-08 Safari PWA 报障：「这个页面的返回键也失效了无法点击」）。
-     正常走 #ttBack 的 onclick；这条按**坐标**判定，专治 WebKit 上「看得见、点不动」：
-     fixed + backdrop-filter 的头部在页面滚过之后，命中测试可能把事件算到别的元素上，
-     closest('#ttBack') 永远拿不到，onclick 也就不会触发。
-     只在事件目标不是按钮本身时兜底，正常点击不会跑第二遍。 */
+  /* 任务模式返回键（2026-12-08 第三次报障后重写）。
+     用户症状固定：任务模式里点左上角返回，「页面无任何反馈」；每次都是从首页「继续学」进来的。
+     Chromium / WebKit(Playwright) / 390·1440 / 滚动前后实测这颗键都正常 —— 说明问题不在
+     「处理器写错」，而在**事件没落到这颗键上**（Safari 里 fixed + 毛玻璃头部的命中测试偏移，
+     用户的点落在下面的正文上，内联 onclick 根本没机会跑）。
+     所以这里不再依赖「谁收到事件」，改成按**坐标**判：只要落在键的矩形（外扩 14px）里就退。
+     三条通道各自独立（click / touchend / pointerup），任一成功即可；`last` 节流 + 下一帧
+     复查，保证正常点击也不会退两次。 */
   (function bindTaskBackFallback() {
     let last = 0;
-    const hit = (x, y) => {
+    let down = null;          // pointerdown 起点：用来区分「点」和「划」（滚动不该触发退出）
+    const inTask = () => document.body.classList.contains('task-mode');
+    const area = () => {
       const b = document.getElementById('ttBack');
-      if (!b || !document.body.classList.contains('task-mode')) return false;
+      if (!b) return null;
       const r = b.getBoundingClientRect();
-      const pad = 12;   // 与 .back::after 的 -9 外扩同档，再留 3px 给 Safari 的亚像素
-      return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+      if (!r.width || !r.height) return null;
+      const pad = 14;         // .back::after 已外扩 9px，再留 5px 给 Safari 的亚像素/手指
+      return { l: r.left - pad, r: r.right + pad, t: r.top - pad, b: r.bottom + pad };
     };
-    const go = (e) => {
-      if (!document.body.classList.contains('task-mode')) return;
-      const t = e.target;
-      if (t && t.closest && t.closest('#ttBack')) return;   // 正常路径：onclick 自己会跑
-      const p = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]) || e;
-      if (p == null || p.clientX == null) return;
-      if (!hit(p.clientX, p.clientY)) return;
+    const nearby = (x, y) => {
+      const a = area();
+      return !!a && x >= a.l && x <= a.r && y >= a.t && y <= a.b;
+    };
+    /* 延到下一帧再判：正常路径（委托的 click）在这一帧里已经退完，body 不再带 task-mode，
+       这里直接返回；只有「谁都没退成」时才补一发。 */
+    const exitSoon = () => {
+      if (!inTask()) return;
       const now = Date.now();
-      if (now - last < 500) return;
+      if (now - last < 400) return;
       last = now;
-      try { TASK.exitTaskMode(); } catch (err) {}
+      requestAnimationFrame(() => {
+        if (!inTask()) return;
+        try { TASK.exitTaskMode(); } catch (e) {}
+      });
     };
-    document.addEventListener('click', go, true);
-    document.addEventListener('touchend', go, { capture: true, passive: true });
+    const pt = (e) => (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]) || e;
+    /* 有浮层压在左上角时不做坐标兜底：词库面板的遮罩（移动端 .layout::after z 180）、登录弹窗、
+       随身听单词卡抽屉都会盖住这颗键 —— 那时用户点的是「关掉浮层」，不该顺带把任务模式退掉。 */
+    const overlayOnTop = () => {
+      try {
+        if (document.body.classList.contains('panel-open')) return true;
+        const lm = document.getElementById('loginModal');
+        if (lm && lm.style && lm.style.display && lm.style.display !== 'none') return true;
+        const dw = document.getElementById('lcDrawer');
+        if (dw && dw.classList.contains('open')) return true;
+        const sc = document.getElementById('todayScrim');
+        if (sc && sc.classList.contains('on')) return true;
+        return false;
+      } catch (e) { return false; }
+    };
+    const byPoint = (e) => {
+      if (!inTask() || overlayOnTop()) return;
+      const p = pt(e);
+      if (p == null || p.clientX == null) return;
+      if (!nearby(p.clientX, p.clientY)) return;
+      exitSoon();
+    };
+    // ① 委托：目标就是这颗键（或键里的图标）时照常退出 —— 这是最正常的一条路
+    document.addEventListener('click', (e) => {
+      const t = e.target;
+      if (t && t.closest && t.closest('#ttBack')) {
+        if (!inTask()) return;
+        const now = Date.now();
+        if (now - last < 400) return;
+        last = now;
+        try { TASK.exitTaskMode(); } catch (err) {}
+        return;
+      }
+      byPoint(e);   // ② 事件落到别处（命中偏移）：按坐标兜
+    }, true);
+    document.addEventListener('touchend', byPoint, { capture: true, passive: true });
+    // ③ 第三条通道：pointerup 且几乎没移动（真「点」；划动 = 滚动，不退出）
+    document.addEventListener('pointerdown', (e) => {
+      down = (e.clientX != null) ? { x: e.clientX, y: e.clientY, t: Date.now() } : null;
+    }, true);
+    document.addEventListener('pointerup', (e) => {
+      const d = down; down = null;
+      if (!d || e.clientX == null || !inTask() || overlayOnTop()) return;
+      if (Math.abs(e.clientX - d.x) > 8 || Math.abs(e.clientY - d.y) > 8) return;
+      if (Date.now() - d.t > 700) return;
+      if (!nearby(d.x, d.y)) return;
+      exitSoon();
+    }, true);
   })();
 
   window.APP3 = Object.assign(window.APP3, { route, current: () => cur });

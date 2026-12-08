@@ -2107,12 +2107,21 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
   /* translateZ(0)（2026-12-08 Safari PWA 报障）：带 backdrop-filter 的 fixed 头部在
      WebKit 里是独立合成层，页面滚过之后偶发命中测试还停在旧位置 ——「键看得见、点不动」。
      提成自己的合成层能让命中盒跟绘制一起走；不改变 left:50% 那套居中。 */
-  .reader-head { position: fixed; top: 12px; left: 50%; transform: translateX(-50%) translateZ(0);
+  /* 2026-12-08 定版（Safari 用户第三次报「返回键点了没反应」）：
+     ⓐ 居中不再用 transform —— left/right 0 + margin auto。百分比 translate 是 WebKit 命中测试
+        偏移的常客，而这条栏必须「一次点中就中」；
+     ⓑ 毛玻璃搬到 ::before —— 「fixed + backdrop-filter + pointer-events:none 的父级」这一组合
+        在 Safari 里会让子键的命中盒失效（键画在眼前，事件落到下面的正文）。模糊层改挂伪元素后，
+        父级回到普通 fixed 盒子，子元素的 pointer-events:auto 才真正算数。
+     视觉不变：底盘 + 描边 + 阴影仍在父级上（浅/深色、收缩两档都是按父级底色写的）。 */
+  .reader-head { position: fixed; top: 12px; left: 0; right: 0; margin: 0 auto;
     width: min(1084px, calc(100% - 36px)); z-index: 105; display: flex; align-items: center; gap: 5px;
     padding: 6px 14px 6px 6px;
-    background: rgba(255,255,255,.42); -webkit-backdrop-filter: var(--iel-blur); backdrop-filter: var(--iel-blur);
+    background: rgba(255,255,255,.42);
     border: 1px solid rgba(255,255,255,.5); border-radius: 999px; box-shadow: 0 3px 14px rgba(30,60,48,.08);
     pointer-events: none; transition: padding var(--iel-t), top var(--iel-t); }
+  .reader-head::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+    -webkit-backdrop-filter: var(--iel-blur); backdrop-filter: var(--iel-blur); pointer-events: none; }
   .reader-head .r-title { pointer-events: none; transition: font-size var(--iel-t); }
   .reader-head.shrunk { top: 6px; padding: 2px 12px 2px 2px; background: rgba(255,255,255,.55); }
   .reader-head.shrunk .r-title { font-size: 12px; }
@@ -3337,7 +3346,10 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
     <header class="task-top" id="taskTop">
       <h1 class="sr-only">文章任务模式</h1>
       <div class="reader-head" id="readerHead">
-        <button class="back" id="ttBack" type="button" onclick="TASK.exitTaskMode()" title="返回首页" aria-label="返回首页"><i class="ri-arrow-left-s-line" aria-hidden="true"></i></button>
+        <!-- 返回键不再写内联 onclick（2026-12-08）：改为 app.js 里一条 document 级委托 + 坐标兜底，
+             三条独立通道（click / touchend / pointerup）任一成功即可退出。内联处理器只能覆盖
+             「事件确实落到这颗键上」这一种情况，而用户遇到的是落在正文上。 -->
+        <button class="back" id="ttBack" type="button" title="返回首页" aria-label="返回首页"><i class="ri-arrow-left-s-line" aria-hidden="true"></i></button>
         <div class="r-title" id="ttTitle"><span class="tt-zh"></span><span class="tcn"></span><span class="r-pos"></span></div>
         <span class="r-badge fav-badge" id="ttWords" title="本篇目标词数"></span>
         <div class="r-spacer" aria-hidden="true"></div>
@@ -7064,9 +7076,14 @@ let listenOn = false;
     // ← 与 → 必须对称：任务模式里两颗都要把队列位置一起带走，否则「上一句」只翻正文、进度还留在原句
     if (e.key === 'ArrowLeft') { e.preventDefault(); if (TASK.active) TASK.prev(); else step(-1); }
     if (e.key === 'Escape') {
-      // 随身听全屏弹窗（listen-mode）：普通浮层都关干净了才轮到它（主站 Esc 分层口径）
-      if (!closeAllOverlays() && document.body.classList.contains('listen-mode')) {
+      /* 分层：先关浮层 → 再收随身听全屏 → 最后才是退出任务模式（2026-12-08 补最后这一层：
+         头部那颗返回键在 Safari 上有命中测试的旧账，桌面用户至少还有一条不依赖指针的出口）。 */
+      const closed = closeAllOverlays();
+      if (closed) { /* 浮层已关，这一下不再往下吞 */ }
+      else if (document.body.classList.contains('listen-mode')) {
         try { TASK.listenCollapse(); } catch (err) {}
+      } else if (document.body.classList.contains('task-mode')) {
+        try { TASK.exitTaskMode(); } catch (err) {}
       }
     }
     });
@@ -9438,10 +9455,13 @@ let listenOn = false;
       // 带 article 一并传：今天这一篇若排不出句，enterTaskMode 会用它兜底建批，保证真进任务模式（§6.5）。
       function playSentence(a, gi) { openArticle(a, { article: a, playGlobal: gi }); }
       function exitTaskMode() {
-        // 真实用时收尾：先把最后一段间隔记完（readMsTick 里的 taskMode 守卫需要它仍为真），再退场
+        /* 顺序（2026-12-08 重排）：先把「看得见的状态」摘掉，再做停播/收尾这些会碰外部对象的调用。
+           旧顺序里 stopSessionClock/CLOUD.stop 任何一处抛错，body.task-mode 就摘不掉 ——
+           用户看到的就是「点了返回，页面一点反应都没有」。现在任何一环出错都不影响退场。 */
         try { readMsTick(); } catch (e) {}
         _readMsTick = 0;
-        taskMode = false; _noPlan = false; stopSessionClock();
+        taskMode = false; _noPlan = false;
+        try { stopSessionClock(); } catch (e) {}
         // 退出即停播（2026-09-28）：之前只清时钟，播放队列/云音频继续走，
         // 表现为“回来了还在念”。与 taskSeekGo/listenClose 同一套收尾。
         playing = false; speakToken++;
@@ -9450,12 +9470,12 @@ let listenOn = false;
         // 回首页 = 回全局：横幅/绿点/今日账都按全量算，别把上一篇的 scope 留在缓存里。
         // （_pendingArticle 不在这里清：空状态点「去设置」就是先退出、再建计划回到这一篇。）
         currentArticle = null; _cachedPlan = null;
-        document.body.classList.remove('task-mode');
-        dockAudiobar(false);
-        const bar = document.getElementById('taskBar');
-        if (bar) { bar.classList.remove('show'); bar.dataset.state = 'idle'; }
-        /* 退出链上任何一环出错都不许把「返回」卡住（2026-12-08 Safari 报障排查时的加固）：
-           后面还有 paint/route 要跑，这里抛错会让用户以为按钮没反应。 */
+        try { document.body.classList.remove('task-mode'); } catch (e) {}
+        try { dockAudiobar(false); } catch (e) {}
+        try {
+          const bar = document.getElementById('taskBar');
+          if (bar) { bar.classList.remove('show'); bar.dataset.state = 'idle'; }
+        } catch (e) {}
         try { updateMarkers(); } catch (e) {}
         try { paint(); } catch (e) {}   // 播放条标题在任务模式里让给了任务栏，退出时要拿回来
         /* 审阅 I2：退出后首页卡片/横幅要立刻反映本次进度。renderHome 只在 hashchange/DOMContentLoaded
