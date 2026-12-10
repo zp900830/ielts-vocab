@@ -169,6 +169,43 @@ test('坐标兜底不越权：今日面板开着时，点左上角坐标不退�
   await expect(page.locator('body'), '面板开着时坐标兜底要让位').toHaveClass(/task-mode/);
 });
 
+/* 任务条上的返回（2026-12-11 第四轮）：顶部那颗在 Safari 上反复点不动，这里给一条
+   住在「用户天天在点」的那条栏里的出口 —— 它不依赖头部那套玻璃/穿透，点得到就是点得到。 */
+test('任务条返回键：点一下就回首页（顶部那颗的兜底）', async ({ page }) => {
+  await stubData(page, SIX);
+  await page.goto(`${rootUrl}/index.html#/home`);
+  await waitAppReady(page);
+  await page.evaluate(() => { TASK.resetV2(); TASK.initPlan(15); });
+  await page.reload();
+  await waitAppReady(page);
+  await page.locator('.art-card .a-open').first().click();
+  await expect(page.locator('body')).toHaveClass(/task-mode/);
+  await expect(page.locator('#tbBack')).toBeVisible();
+  await page.locator('#tbBack').click();
+  await expect(page.locator('body')).not.toHaveClass(/task-mode/);
+  await expect(page.locator('#taskBar')).not.toHaveClass(/show/);
+});
+
+/* 左上角兜底区（2026-12-11 第四次报障）：按钮矩形判了三次都没治好，说明「看得见的位置」和
+   「布局盒」可能根本不是一个地方。这条锁「不看按钮盒子」的那层：点标题左边那条竖带也算返回。 */
+test('左上角兜底区：点在按钮左侧的竖带里（不是按钮本身）也能退出', async ({ page }) => {
+  await stubData(page, SIX);
+  await page.goto(`${rootUrl}/index.html#/home`);
+  await waitAppReady(page);
+  await page.evaluate(() => { TASK.resetV2(); TASK.initPlan(15); });
+  await page.reload();
+  await waitAppReady(page);
+  await page.locator('.art-card .a-open').first().click();
+  await expect(page.locator('body')).toHaveClass(/task-mode/);
+  const box = await page.locator('#ttBack').boundingBox();
+  expect(box, '返回键要有盒子').not.toBeNull();
+  // 取按钮左缘再往左 24px（桌面 1440 下这颗键在 x≈181，落在 110 竖带之外，靠兜底区覆盖）
+  const x = Math.max(8, box!.x - 24);
+  expect(x < box!.x, '这一下确实没点在按钮矩形里').toBe(true);
+  await page.mouse.click(x, box!.y + box!.height / 2);
+  await expect(page.locator('body'), '竖带里的点要算按了返回').not.toHaveClass(/task-mode/);
+});
+
 /* 键盘出口（2026-12-08）：桌面用户指针路径全失效时，Esc 也能退出任务模式。
    分层口径：有浮层先关浮层，其次收随身听全屏，最后才是退任务模式。 */
 test('Esc 退出任务模式（不依赖指针）', async ({ page }) => {
@@ -184,9 +221,12 @@ test('Esc 退出任务模式（不依赖指针）', async ({ page }) => {
   await expect(page.locator('body')).not.toHaveClass(/task-mode/);
 });
 
-/* 结构锁（2026-12-08）：这两条 CSS 写法是 WebKit 命中测试的两个雷，已挪走就不许搬回来。
+/* 结构锁（2026-12-08，2026-12-11 收紧）：这三条 CSS 写法都是 WebKit 命中测试的雷，已挪走就不许搬回来。
    ① 头部用 left/right 0 + margin auto 居中 —— 不用百分比 translate；
-   ② 毛玻璃挂在 ::before 上 —— 父级不再同时是「有 filter 的层」和「pointer-events:none」。 */
+   ② 毛玻璃挂在 ::before 上 —— 父级不再是有 filter 的层；
+   ③ **父级不再 pointer-events:none**（第四轮报障后）：玻璃条上的子键要么全点得到、要么全点不到，
+      「父级穿透 + 子键 auto」这套在 Safari 里正是「键画着、点不动」的经典配置。条子挡住的
+      只是正文顶部 40px 的玻璃带，代价远比点不动小。 */
 test('返回键结构锁：头部无 transform、毛玻璃在 ::before 上', async ({ page }) => {
   await stubData(page, SIX);
   await page.goto(`${rootUrl}/index.html#/home`);
@@ -206,7 +246,7 @@ test('返回键结构锁：头部无 transform、毛玻璃在 ::before 上', asy
   expect(s.transform, '头部不许再用 transform 居中（WebKit 命中测试会偏）').toBe('none');
   expect(s.own === 'none' || s.own === '', `毛玻璃不该还挂在父级（实测 ${s.own}）`).toBe(true);
   expect(s.before, '毛玻璃要在 ::before 上').toContain('blur(22px)');
-  expect(s.pe, '父级仍保持点击穿透（子键自己 auto）').toBe('none');
+  expect(s.pe, '父级不许再点击穿透（子键会跟着点不动）').toBe('auto');
 });
 
 /* 口径 A（2026-09-25 用户拍板）：任务模式里的「下一句」= 屏幕上紧挨着的下一句 ——
@@ -332,6 +372,9 @@ test.describe('3.0 文章任务模式（按篇队列）', () => {
     await page.locator('.art-card').first().click();
     await expect(page.locator('#taskBar')).toBeVisible();
     expect(await page.locator('#tbExit').count(), '✕ 已删').toBe(0);
+    /* 2026-12-11（用户第四次报「顶部返回点不动」）：条上补了一颗**返回**圆钮 #tbBack（图标与顶部同款）。
+       它不是当年那颗「✕ 退出」：不带确认态、点一下直接回首页，所以 data-state 仍不该出现 exit。 */
+    expect(await page.locator('#tbBack').count(), '条上那颗是「返回」，不是 ✕').toBe(1);
     expect(await page.locator('#tbStay').count(), '「继续做」已删').toBe(0);
     expect(await page.locator('#tbQuit').count(), '「退出」确认键已删').toBe(0);
     // 头部「返回」→ 直接退出，中途不出现 data-state=exit 的确认态

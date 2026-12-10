@@ -290,8 +290,10 @@ test.describe('3.0 无障碍（axe，WCAG A/AA）', () => {
     await expect(page.locator('#readerHead')).toBeVisible();
     await expect(page.locator('#art .sent').first()).toBeVisible();
 
+    /* #tbBack：任务条最左那颗返回（2026-12-11）。视觉 30px，热区靠 ::after 每边 -7 →
+       30+14=44，正好压线，所以必须进这份清单 —— 它是「顶部那颗点不动」时唯一的出口。 */
     const sels = ['#ttPrev', '#ttNext', '#btnZh', '#btnGloss', '#ttHelp',
-      '#btnLoop', '#btnAB', '#rateCycle', '#markBtn'];
+      '#btnLoop', '#btnAB', '#rateCycle', '#markBtn', '#tbBack'];
     for (const sel of sels) {
       const m = await hit(page, sel);
       expect(m.h, `${sel} 有效触区高`).toBeGreaterThanOrEqual(44);
