@@ -350,7 +350,9 @@
     color: var(--accent-text); border-radius: 999px; font-size: 13px; font-family: inherit; cursor: pointer; }
   @media (hover: hover) { .boot-err button:hover { background: var(--accent-soft); } }
 
-  .layout { max-width: 1120px; margin: 0 auto; display: block; padding: 24px 18px 130px; }
+  /* --tt-top-inset（2026-12-11）见下面 .reader-head 那段注释：独立窗口的标题栏是窗口拖拽区，
+     顶部这一夹层的点 DOM 收不到。整条布局（固定头 + 正文内距）一起往下让，视觉关系不变。 */
+  .layout { max-width: 1120px; margin: 0 auto; display: block; padding: calc(24px + var(--tt-top-inset, 0px)) 18px 130px; }
   .sent-zh { display: block; font-family: var(--sans); font-size: 14px; color: var(--muted);
     line-height: 1.6; margin: 0 0 6px; }
   /* 段落小注：段意小结/辅助理解，被动信息 → 淡暖沙底色注释，不抢正文 */
@@ -1412,7 +1414,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
     #btnCloud { flex: none; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
     /* 布局：左侧预留章节圆点空间 */
     .layout { display: block; padding: 14px 16px; padding-bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
-    body.task-mode > .layout { padding-top: 84px; }   /* 手机档：两行头部（G），让开固定头 */
+    body.task-mode > .layout { padding-top: calc(84px + var(--tt-top-inset, 0px)); }   /* 手机档：两行头部（G），让开固定头 */
     :root { --sec-padx: 2px; }   /* 手机档 .sec 左右内边距收窄，横线口径跟着收（见 .today-range-line） */
     .sec { padding: 4px var(--sec-padx, 2px); margin-bottom: 20px; }
     article { font-size: 17.5px; }
@@ -1835,16 +1837,6 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
   .task-bar .tb-sub { font-size: 11px; color: #56625b; line-height: 1.4; min-width: 0;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-  /* 任务条上的返回（2026-12-11）：与顶部圆钮同图标、与 .tb-btn.again 同皮。 */
-  .task-bar .tb-back { flex: none; width: 30px; height: 30px; padding: 0; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    background: var(--card); color: var(--text); border: 1px solid var(--border);
-    font-size: 17px; line-height: 1; cursor: pointer; transition: filter var(--t-hover); }
-  .task-bar .tb-back:active { filter: brightness(.92); }
-  .task-bar .tb-back::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
-  .task-bar .tb-back { position: relative; }
-  @media (hover: hover) { .task-bar .tb-back:hover { border-color: var(--accent); color: var(--accent-deep); } }
-  body.dark .task-bar .tb-back { background: var(--card); color: var(--text); border-color: var(--border); }
   .task-bar .tb-btns { display: flex; gap: 6px; flex: none; align-items: center; justify-content: flex-end; }
   .task-bar .tb-btn { border: none; border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 600; cursor: pointer; transition: filter var(--t-hover);
     align-items: center; justify-content: center; }
@@ -2093,7 +2085,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
   /* 任务模式必须把正文放出来：#art（正文）与 #panel（词库抽屉）都在 .layout 里。
      只恢复 .layout 本身，#panel 基样式是 visibility:hidden，仍要靠 body.panel-open 才现身，
      所以这里不会把词库抽屉顺带弹出来。topbar/audiobar 不恢复：3.0 的任务模式顶栏是 .task-top（见下，T5 已交付）。 */
-  body.task-mode > .layout { display: block; padding-top: 68px; }   /* G 2026-09-25：第二排撤掉后，正文要自己让开固定头部 */
+  body.task-mode > .layout { display: block; padding-top: calc(68px + var(--tt-top-inset, 0px)); }   /* G 2026-09-25：第二排撤掉后，正文要自己让开固定头部 */
   /* 2026-10-10 用户「把目标词侧边栏放回来」：3.0 外壳上线时把 #edgeTab 一并藏了，
      词库面板从此只剩移动端上滑手势一个入口（桌面为零）——面板成了孤儿。
      任务模式是唯一露出正文的视图，把手在这里恢复；panel-open 时它自己会 display:none（见 #edgeTab 基样式区）。 */
@@ -2124,7 +2116,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
         在 Safari 里会让子键的命中盒失效（键画在眼前，事件落到下面的正文）。模糊层改挂伪元素后，
         父级回到普通 fixed 盒子，子元素的 pointer-events:auto 才真正算数。
      视觉不变：底盘 + 描边 + 阴影仍在父级上（浅/深色、收缩两档都是按父级底色写的）。 */
-  .reader-head { position: fixed; top: 12px; left: 0; right: 0; margin: 0 auto;
+  .reader-head { position: fixed; top: calc(12px + var(--tt-top-inset, 0px)); left: 0; right: 0; margin: 0 auto;
     width: min(1084px, calc(100% - 36px)); z-index: 105; display: flex; align-items: center; gap: 5px;
     padding: 6px 14px 6px 6px;
     background: rgba(255,255,255,.42);
@@ -2133,7 +2125,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
   .reader-head::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
     -webkit-backdrop-filter: var(--iel-blur); backdrop-filter: var(--iel-blur); pointer-events: none; }
   .reader-head .r-title { pointer-events: none; transition: font-size var(--iel-t); }
-  .reader-head.shrunk { top: 6px; padding: 2px 12px 2px 2px; background: rgba(255,255,255,.55); }
+  .reader-head.shrunk { top: calc(6px + var(--tt-top-inset, 0px)); padding: 2px 12px 2px 2px; background: rgba(255,255,255,.55); }
   .reader-head.shrunk .r-title { font-size: 12px; }
   .reader-head.shrunk .r-title .tcn { font-size: 10.5px; margin-left: 5px; }
   .reader-head.shrunk .r-pos { font-size: 10px; padding: 1px 5px; margin-left: 6px; }
@@ -2415,7 +2407,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
     /* 文章内头部（G 2026-09-25）：一行在 390px 装不下（标题被挤没、下一篇溢出），
        手机档改两行 grid：上排 返回/标题/目标词，下排 拨杆+帮助 / 上下篇。
        控件整体缩一档，随 .shrunk 再缩。窄屏按 .layout 的 16px 内边距对齐（100% − 32px）。 */
-    .reader-head { top: 8px; width: calc(100% - 32px); border-radius: 16px; padding: 6px 10px;
+    .reader-head { top: calc(8px + var(--tt-top-inset, 0px)); width: calc(100% - 32px); border-radius: 16px; padding: 6px 10px;
       display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
       grid-template-areas: "back title words" "tools tools nav";
       column-gap: 6px; row-gap: 4px; align-items: center; }
@@ -2945,7 +2937,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
      iPhone 横屏（844×390）刘海在左侧，右锚定的这颗会被推到刘海底下。max() 取「设计值」与
      「刘海宽」的大的那个：竖屏 env=0 时仍是 16px，横屏自动让到 16+47 之外。 */
   #lcFab { position: fixed; right: max(16px, env(safe-area-inset-right, 0px));
-    top: calc(18px + env(safe-area-inset-top, 0px)); z-index: 50;
+    top: calc(18px + env(safe-area-inset-top, 0px) + var(--tt-top-inset, 0px)); z-index: 50;
     display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px 7px 11px; border: 1px solid #dce7e1; border-radius: 999px;
     background: #fff; color: var(--accent-text); font-size: 12px; font-weight: 600;   /* 与同排收起键 .ls-collapse 同重量（排查报告 B10） */
     box-shadow: 0 2px 10px rgba(20, 45, 38, .10);
@@ -3261,7 +3253,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
   .ls-collapse i { font-size: 17px; line-height: 1; }
   @media (hover: hover) { .ls-collapse:hover { background: var(--accent-soft); } }
   @media (hover: hover) { body.dark .ls-collapse:hover { background: rgba(16,180,135,.14); } }
-  .listen-top { position: sticky; top: 8px; z-index: 40; display: none; align-items: center; gap: 5px;
+  .listen-top { position: sticky; top: calc(8px + var(--tt-top-inset, 0px)); z-index: 40; display: none; align-items: center; gap: 5px;
     /* 左内距与右对称取 14px，不照抄 .reader-head 的 6px：那 6px 是给 30px 圆形返回键垫的，
        键本身填掉了胶囊左端 22px 的圆弧区。这条栏没有返回键，标题第一个字就压在圆弧里（2026-10-07 用户圈图）。 */
     width: min(1084px, calc(100% - 36px)); margin: 0 auto; padding: 6px 14px;
@@ -3585,11 +3577,6 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
          条上的进度/按钮才算「在 landmark 里」（axe best-practice region）。 -->
     <div class="task-bar" id="taskBar" data-state="idle" role="region" aria-label="学习任务条">
       <div class="tb-body">
-      <!-- 返回（2026-12-11 第四轮）：顶部那颗圆钮在 Safari 上反复「看得见点不动」，
-           这里是**一定点得到**的那一颗 —— 它住在任务条里，而这条的「上一句/再来/下一句」
-           用户天天在点。图标与顶部那颗同一个（ri-arrow-left-s-line），语义一致。
-           位置放在文字块左边而不是控件行里：跟「上一句」挨着容易误触。 -->
-      <button class="tb-back" id="tbBack" type="button" onclick="TASK.exitTaskMode()" title="返回首页" aria-label="返回首页"><i class="ri-arrow-left-s-line" aria-hidden="true"></i></button>
       <div class="tb-text">
         <!-- 他 2026-09-22：「底部按钮上方那些文字一堆，都没耐心看」→ 条上只留三个数：
              进度（大字 n/N + 一条进度条，不再用文字复述）、还剩多久（唯一一个能行动的数）、本次多久（右端小表）。
