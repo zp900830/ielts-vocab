@@ -7153,8 +7153,17 @@ let listenOn = false;
         }
       });
       if (next.pos && typeof next.pos === 'object') {
-        if (afterIdx(next.pos.i, s)) next.pos.i += s.delta;
-        if (next.pos.chapter === s.chapter && Number.isInteger(next.pos.chapterI) && next.pos.chapterI > s.localAfter) next.pos.chapterI += s.delta;
+        /* 2026-12-11 起是「按篇一条」的 by 表，旧结构也要迁：两种形状都移位。 */
+        const bump = (rec, ch) => {
+          if (!rec || !Number.isInteger(rec.i)) return;
+          if (afterIdx(rec.i, s)) rec.i += s.delta;
+          if (ch === s.chapter && Number.isInteger(rec.chapterI) && rec.chapterI > s.localAfter) rec.chapterI += s.delta;
+        };
+        if (next.pos.v === 2 && next.pos.by && typeof next.pos.by === 'object') {
+          Object.keys(next.pos.by).forEach(k => bump(next.pos.by[k], Number(k)));
+        } else {
+          bump(next.pos, next.pos.chapter);
+        }
       }
       if (next.prog && typeof next.prog === 'object') {
         if (next.prog.sentences) next.prog.sentences = shiftKeyed(next.prog.sentences, s);
@@ -7185,38 +7194,103 @@ let listenOn = false;
     function writePos(o) {
     try { localStorage.setItem('ielts-pos', JSON.stringify(o)); } catch (e) {}
     }
+    /* ============ 位置记录：按篇存（2026-12-11）============
+       用户报障（逐字）：「本来我在电脑上已经学了第三章的一半了，但是手机上接着学习的时候，
+       却是从第三章第一句我开始，我搞不懂这个记录和同步的逻辑到底是什么了」。
+       旧结构是**一条全局记录** `{chapter, chapterI, i, t}`：谁最后读了一句就覆盖谁。
+       于是两个坑一起发生：
+       ① 换设备：手机在首页启动时 `cloudPullMarks` 的合并分支要求「当前正开着同一篇」才认
+          云端位置（`sents` 还是空的 / chapter 对不上），拉到了也丢掉 → 进篇时本地没位置 →
+          落到「今日队列第一条未读」= 本篇第一句；
+       ② 同账号任意一端读别的篇，`savePos` 就把这条记录改写成那篇 —— 第三篇的位置被覆盖，
+          再推上云，两台设备一起丢。
+       新结构：`{ v: 2, by: { "<篇号>": { chapterI, i, t } } }`，**一篇一条、各自带时间戳**。
+       合并规则 = 逐篇比 `t`，谁新谁赢（同一篇内位置会来回走，不能取 max）。
+       旧结构读时就地迁移；云端旧记录同样迁进 by，不必手工清账。 */
+    const POS_V = 2;
+    function posMap() {
+    const o = readPos();
+    if (o && o.v === POS_V && o.by && typeof o.by === 'object') return o;
+    // 旧结构（单条）→ 迁移
+    const m = { v: POS_V, by: {} };
+    try {
+      if (o && Number.isInteger(o.i)) {
+        let a = (Number.isInteger(o.chapter) && o.chapter >= 0) ? o.chapter : -1;
+        if (a < 0) { try { a = artOfSentGlobal(o.i); } catch (e) {} }
+        if (a >= 0) {
+          const rec = { i: o.i, t: Number(o.t) || 0 };
+          if (Number.isInteger(o.chapterI)) rec.chapterI = o.chapterI;
+          m.by[String(a)] = rec;
+        }
+      }
+    } catch (e) {}
+    return m;
+    }
+    function writePosMap(m) { writePos(m); }
+    /* 这一篇最后停在哪（全局句号 + 本篇下标 + 时刻）；没读过返回 null。 */
+    function posForArticle(a) {
+    try {
+      if (a == null || a < 0) return null;
+      const e = posMap().by[String(a)];
+      if (!e || !Number.isInteger(e.i)) return null;
+      return e;
+    } catch (e) { return null; }
+    }
+    /* 逐篇合并：`t` 大的赢。用于「本机 ∪ 云端」两个方向（拉下来、推上去之前）。 */
+    function mergePosMaps(a, b) {
+    const norm = (x) => {
+      if (!x) return null;
+      if (x.v === POS_V && x.by && typeof x.by === 'object') return x;
+      // 旧结构（可能来自还没更新的对端 / 云端旧行）
+      const m = { v: POS_V, by: {} };
+      if (Number.isInteger(x.i)) {
+        let ai = (Number.isInteger(x.chapter) && x.chapter >= 0) ? x.chapter : -1;
+        if (ai < 0) { try { ai = artOfSentGlobal(x.i); } catch (e) {} }
+        if (ai >= 0) {
+          const rec = { i: x.i, t: Number(x.t) || 0 };
+          if (Number.isInteger(x.chapterI)) rec.chapterI = x.chapterI;
+          m.by[String(ai)] = rec;
+        }
+      }
+      return m;
+    };
+    const A = norm(a) || { v: POS_V, by: {} };
+    const B = norm(b) || { v: POS_V, by: {} };
+    const out = { v: POS_V, by: {} };
+    const put = (k, rec) => {
+      if (!rec || !Number.isInteger(rec.i)) return;
+      const cur = out.by[k];
+      if (!cur || (Number(rec.t) || 0) > (Number(cur.t) || 0)) out.by[k] = rec;
+    };
+    Object.keys(A.by).forEach(k => put(k, A.by[k]));
+    Object.keys(B.by).forEach(k => put(k, B.by[k]));
+    return out;
+    }
     function savePos() {
     try {
-      const o = readPos();
-      const now = Date.now();
-      if (currentChapter >= 0) {
-      o.chapter = currentChapter;
-      o.chapterI = idx;
-      o.i = chapterSentStart + idx; // 保持兼容：总进度仍为全局句号
-      o.t = now;
-      } else {
-      o.i = idx; o.t = now;
-      // 保留章节私有进度，不删除 o.chapter / o.chapterI
-      }
-      writePos(o);
+      /* 只记「这一篇停在哪」：当前句全局句号 + 本篇下标 + 时刻。
+         `idx < 0`（切篇瞬间、篇末收尾）不写 —— 写进去就是「这一篇停在 -1」，下次进篇会跳过恢复。 */
+      if (idx < 0) return;
+      const a = (currentChapter >= 0) ? currentChapter : artOfSentGlobal(idx);
+      if (a == null || a < 0) return;
+      const gi = (currentChapter >= 0) ? (chapterSentStart + idx) : idx;
+      if (!Number.isInteger(gi) || gi < 0) return;
+      const m = posMap();
+      const rec = { i: gi, t: Date.now() };
+      if (currentChapter >= 0) rec.chapterI = idx;
+      m.by[String(a)] = rec;
+      writePosMap(m);
     } catch (e) {}
-    try { queueMarkPush(); } catch (e) {} // 进度与书签同一次 debounce 推云，多端同步最新播放位置
+    try { queueMarkPush(); } catch (e) {} // 进度与书签同一次 debounce 推云，多端同步各篇位置
     }
     function loadPos() {
     try {
-      const o = readPos();
-      let targetI = -1;
-      if (currentChapter >= 0) {
-      if (o.chapter === currentChapter && Number.isInteger(o.chapterI) && o.chapterI >= 0 && o.chapterI < sents.length) {
-        targetI = o.chapterI;
-      } else if (Number.isInteger(o.i) && o.i >= chapterSentStart && o.i < chapterSentStart + sents.length) {
-        targetI = o.i - chapterSentStart;
-      }
-      } else {
-      targetI = Number.isInteger(o.i) ? o.i : -1;
-      }
-      if (targetI >= 0 && targetI < sents.length) {
-      idx = targetI; paint(); syncSeek(idx);
+      /* 这一篇的存档位置 → 正文下标。别的篇的记录一概不动（不再「一条记录管全站」）。 */
+      const e = posForArticle(currentChapter);
+      if (!e) return;
+      const local = globalToLocal(e.i);
+      if (local >= 0 && local < sents.length) {
+      idx = local; paint(); syncSeek(idx);
       const el = sents[idx];
       if (el) setTimeout(() => el.scrollIntoView({ block: 'center' }), 60);
       }
@@ -7250,6 +7324,7 @@ let listenOn = false;
        全部 try/catch：表没建/断网/RLS 拒绝都不许影响本地书签和进度。
        书签合并按句号去重，u(epoch) 大的赢；进度按 t(epoch) 比，云端新才覆盖本地。 */
     let _markPushT = null, _markSyncing = false;
+    let _lastPosPullAt = 0;      // 上次拉书签/位置的时间（回到前台时的节流判据）
     function queueMarkPush() {
     clearTimeout(_markPushT);
     _markPushT = setTimeout(() => { try { cloudPushMarks(); } catch (e) {} }, 2000);
@@ -7262,8 +7337,15 @@ let listenOn = false;
     const { data: { session } } = await c.auth.getSession();
     if (!session) return;
     const marks = getMarks().filter(x => x && Number.isInteger(x.i)).map(x => ({ i: x.i, t: x.t || '', u: x.u || 0 }));
-    let pos = {};
-    try { pos = JSON.parse(localStorage.getItem('ielts-pos') || '{}') || {}; } catch (e) { pos = {}; }
+    /* 推之前先读云端再合并（2026-12-11）。旧写法把本地 pos 原样 upsert：
+       一台「刚装好、还没拉到」的设备会把空 `{}` 写上去，另一台的位置当场被抹掉。
+       现在按篇 merge（t 大的赢），本地没有的篇从云端带回来，两边都不会互相吃掉。 */
+    let remotePos = null;
+    try {
+      const r = await c.from('user_data').select('pos').eq('user_id', session.user.id).maybeSingle();
+      if (r && r.data) remotePos = r.data.pos;
+    } catch (e) {}
+    const pos = mergePosMaps(posMap(), remotePos);
     const { error } = await c.from('user_data').upsert(
     { user_id: session.user.id, marks, pos, updated_at: new Date().toISOString() },
     { onConflict: 'user_id' });
@@ -7272,6 +7354,7 @@ let listenOn = false;
     }
     async function cloudPullMarks() {
     try {
+    _lastPosPullAt = Date.now();
     const c = (typeof CLOUD !== 'undefined') ? CLOUD.client() : null;
     if (!c) return;
     const { data: { session } } = await c.auth.getSession();
@@ -7297,44 +7380,30 @@ let listenOn = false;
     } finally { _markSyncing = false; }
     }
     if (droppedLegacyMarks) { try { await cloudPushMarks(); } catch (e) {} }
-    // 进度同步：云端 pos 更新才覆盖本地（播放中不抢，避免把正在听的拽走；停播后本地 savePos 时间戳更新，下次 push 自然赢回）
+    /* 进度同步（2026-12-11 重写）：云端位置**一律按篇合并进本地存档**，不再要求「当前正开着
+       同一篇」才认。旧写法把这个判断放在最外层（`sents.length` + chapter 窗口），而它在启动那一刻
+       几乎必然是假 —— 首页没有正文（`sents` 为空）、或正开着的是另一篇 —— 于是云端位置在
+       换设备时被静默丢弃，用户进篇只能落在「今日队列第一条未读」= 本篇第一句。
+       现在分两件事：
+         ① 落盘：merge 后写回 `ielts-pos`（不管当前在哪一页）—— 这一步保证「进篇时本地已经有位置」；
+         ② 挪视图：只有正开着同一篇、且没在播时才把高亮/滚动带过去（不打断正在听的那一句）。 */
     try {
-    const cp = data.pos;
-    if (cp && typeof sents !== 'undefined' && sents.length && !playing) {
-      let cloudI = -1, cloudT = 0;
-      if (currentChapter >= 0) {
-      if (cp.chapter === currentChapter && Number.isInteger(cp.chapterI) && cp.chapterI >= 0) {
-        cloudI = cp.chapterI; cloudT = cp.t || 0;
-      } else if (Number.isInteger(cp.i) && cp.i >= chapterSentStart && cp.i < chapterSentStart + sents.length) {
-        cloudI = cp.i - chapterSentStart; cloudT = cp.t || 0;
-      }
-      } else {
-      cloudI = Number.isInteger(cp.i) ? cp.i : -1; cloudT = cp.t || 0;
-      }
-      if (cloudI >= 0 && cloudI < sents.length) {
-      const lp = readPos();
-      let localI = -1, localT = 0;
-      if (currentChapter >= 0) {
-        if (lp.chapter === currentChapter && Number.isInteger(lp.chapterI)) { localI = lp.chapterI; localT = lp.t || 0; }
-        else if (Number.isInteger(lp.i) && lp.i >= chapterSentStart && lp.i < chapterSentStart + sents.length) { localI = lp.i - chapterSentStart; localT = lp.t || 0; }
-      } else {
-        localI = Number.isInteger(lp.i) ? lp.i : -1; localT = lp.t || 0;
-      }
-      if (localI < 0 || cloudT > localT) {
-        const fresh = readPos();
-        if (currentChapter >= 0) {
-        fresh.chapter = currentChapter; fresh.chapterI = cloudI; fresh.i = chapterSentStart + cloudI; fresh.t = cloudT || Date.now();
-        } else {
-        fresh.i = cloudI; fresh.t = cloudT || Date.now();
-        delete fresh.chapter; delete fresh.chapterI;
+      const localBefore = posMap();
+      const merged = mergePosMaps(localBefore, data.pos);
+      if (JSON.stringify(merged) !== JSON.stringify(localBefore)) { writePosMap(merged); }
+      const chKey = String(currentChapter);
+      const e = merged.by[chKey];
+      const wasLocal = localBefore.by[chKey];
+      const cloudWon = !!(e && (!wasLocal || Number(e.t) > Number(wasLocal.t)));
+      if (cloudWon && e && Number.isInteger(e.i) && artOfSentGlobal(e.i) === currentChapter
+          && !playing && typeof sents !== 'undefined' && sents.length) {
+        const local = globalToLocal(e.i);
+        if (local >= 0 && local < sents.length && local !== idx) {
+          idx = local; paint(); syncSeek(idx);
+          const el = sents[idx];
+          if (el) setTimeout(() => el.scrollIntoView({ block: 'center' }), 60);
         }
-        writePos(fresh);
-        idx = cloudI; paint(); syncSeek(idx);
-        const el = sents[idx];
-        if (el) setTimeout(() => el.scrollIntoView({ block: 'center' }), 60);
       }
-      }
-    }
     } catch (e) {}
     // 拉下来可能有新货，顺手推一份回云端对齐（防 A 端只拉不推导致 B 端永远看不到 A 的旧书签）
     try { queueMarkPush(); } catch (e) {}
@@ -7525,7 +7594,15 @@ let listenOn = false;
     }
     window.addEventListener('pagehide', savePos);
     // idx<0 时存档会把「还没定位到任何句子」写掉真实续读位（冷启动即切走标签页就会遇到）
-    document.addEventListener('visibilitychange', () => { if (document.hidden && idx >= 0) savePos(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { if (idx >= 0) savePos(); return; }
+      /* 回到前台再拉一次云端（2026-12-11）：手机上的 PWA 多半是**被恢复**而不是整页重载，
+         boot 那次 pull 可能是几小时前的事 —— 另一台设备刚读过，这里就还是旧位置。
+         节流 30s；只合并存档（首页/别的篇不跳），正开着同一篇且没在播时才会带一下高亮。 */
+      try {
+        if (Date.now() - _lastPosPullAt > 30000) { _lastPosPullAt = Date.now(); cloudPullMarks(); }
+      } catch (e) {}
+    });
 
     /* 用户无操作5s自动收回播放条+导航透明度降低 */
     let idleTimer = null;
@@ -9349,12 +9426,16 @@ let listenOn = false;
         syncTaskBarHeight(); watchTaskBar();
         closePanel();
         /* 回到上次学习的位置（2026-09-26 用户：要记住进度，别每次从今日任务的头开始）：
-           存档位置（ielts-pos，savePos 每次起播/翻句都写）指向的就是**这一篇**时，
-           直接把高亮落到那句（队列游标也跟上，若它在队列里）—— 上次停在哪，就从哪继续。
-           位置不在这一篇 / 没存档 → 维持原口径：跳到今日队列第一个未读句。 */
+           `ielts-pos` 里这一篇的记录（2026-12-11 起按篇存、可跨设备合并）指向哪句，就从哪句接。
+           三种情况：
+             ① 存档句在今日队列里 → 原样落回（高亮 + 队列游标 + 滚动）；
+             ② 存档句不在队列里（对端已读过 / 两台的计划窗口不同）→ **从存档位置往后**找第一条
+                未读。以前这里直接退到 `goToNextTask`（队列第一条未读），队列若从本篇第一句排起，
+                用户就被扔回第一句 —— 正是 2026-12-11 报障的样子；
+             ③ 没有存档 → 维持原口径：今日队列第一条未读。 */
         try {
-          const saved = readPos();
-          if (Number.isInteger(saved.i) && artOfSentGlobal(saved.i) === currentArticle) {
+          const saved = posForArticle(currentArticle);
+          if (saved && Number.isInteger(saved.i) && artOfSentGlobal(saved.i) === currentArticle) {
             const local = globalToLocal(saved.i);
             if (local >= 0 && local < sents.length) {
               const qi = todayQueue.findIndex(q => q.i === saved.i);
@@ -9366,9 +9447,17 @@ let listenOn = false;
                 updateTaskBar();
                 return;
               }
-              /* 存档句已读完（点即+1 后它已不在今天队列里）：停在这个旧位置，
-                 高亮/游标/队列三方就对不上了 —— 第一 下点必然跳走（用户 2026-09-28 报障）。
-                 不 return，落到下面的 goToNextTask：高亮 = 第一条没读的 = 学习位置。 */
+              /* 存档句已读完（点即+1 后它已不在今天队列里）：从它往后找第一条未读，
+                 别把队列前面的句子再读一遍。 */
+              let nextQ = -1;
+              for (let k = 0; k < todayQueue.length; k++) {
+                const q = todayQueue[k];
+                if (q && q.i >= saved.i && !readToday2(q.i)) { nextQ = k; break; }
+              }
+              if (nextQ >= 0) {
+                try { revealTaskPos(nextQ, false); updateTaskBar(); } catch (e) {}
+                return;
+              }
             }
           }
         } catch (e) {}
@@ -11674,6 +11763,8 @@ let listenOn = false;
            testManualStartLocal 在「不经过本机按钮」的前提下改本机账（模拟他机存量状态，
            seedRoundSeenForTest 同款先例）。 */
         applyDaystartEvents, manualStart: function () { return (ROOT2 && ROOT2.plan && ROOT2.plan.manualStart) || null; },
+        /* 书签+位置的拉取（2026-12-11）：boot / 登录 / 回到前台三处都走它，测试也用它模拟「对端刚读过」。 */
+        cloudPullMarks,
         testManualStartLocal: function (v) {
           try { if (!ROOT2 || !ROOT2.plan) return null; ROOT2.plan.manualStart = v; return ROOT2.plan.manualStart; }
           catch (e) { return null; }
@@ -11684,16 +11775,24 @@ let listenOn = false;
         /* （原处有一份同名的旧版 todayOfArticle，被下方同名键静默覆盖、从未生效；
            2026-10-15 性能修复时一并删除 —— 功能以文件后面那份为准。） */
         /* 上次学习位置（2026-09-26）：首页横幅要显示「上次读到第 X 句」——
-           见 enterTaskMode 的恢复逻辑（存档位置属于这一篇就落回去）。 */
+           见 enterTaskMode 的恢复逻辑（存档位置属于这一篇就落回去）。
+           2026-12-11 起位置按篇存（`by[篇]`），查哪一篇就用哪一篇的记录；旧结构自动迁移。 */
         savedPosForArticle: function (a) {
           try {
-            const o = readPos();
-            if (!Number.isInteger(o.i)) return -1;
-            if (artOfSentGlobal(o.i) !== a) return -1;
-            const local = globalToLocal(o.i);
-            return (local >= 0 && local < sents.length) ? local : -1;
+            const e = posForArticle(a);
+            if (!e) return -1;
+            const local = globalToLocal(e.i);
+            if (local < 0) return -1;
+            let n = 0;
+            try { n = SECTIONS[a].paragraphs.reduce((acc, p) => acc + p.length, 0); } catch (e2) { n = 0; }
+            return (n > 0 && local >= n) ? -1 : local;
           } catch (e) { return -1; }
         },
+        /* 位置存档出口（2026-12-11 跨设备排查用）：读整张按篇位置表 / 单独一篇 / 本机与云端合并。 */
+        posMapSnapshot: function () { try { return posMap(); } catch (e) { return null; } },
+        posForArticle: function (a) { return posForArticle(a); },
+        mergePosMaps: function (a, b) { return mergePosMaps(a, b); },
+        savePos: function () { savePos(); },
         /* 按篇账云同步出口（2026-09-25 用户拍板）：CLOUD.boot / 登录态变化时由外壳调，
            merge/snapshot 同时是测试入口（mergeArticleAccount 的 max 语义有锁）。 */
         cloudPullArticleAccount, cloudPushArticleAccount, mergeArticleAccount, articleAccountSnapshot,
