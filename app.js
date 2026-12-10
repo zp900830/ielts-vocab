@@ -16,6 +16,31 @@
       + '<span class="ld-dots" aria-hidden="true"><i></i><i></i><i></i></span></span></div>';
   }
   let cur = 'home';
+  /* 独立窗口的「标题栏拖拽区」缩进（2026-12-11 第五轮，前四轮都修不到的地方）。
+     用户是 Safari「添加到程序坞」的网页应用：那种窗口**没有独立标题栏**，红黄绿三颗灯直接
+     压在网页上，那一条是**窗口拖拽区**。落在那条带子里的点会被系统拿去做「拖动窗口」，
+     DOM 一个事件都收不到 —— 于是顶部胶囊里的返回键「画在眼前、点下去毫无反应」，
+     而底部任务条（不在那条带子里）天天点得好好的。这也解释了为什么 Chromium / WebKit
+     的自动化矩阵全绿：它们都不是独立窗口，没有这条带子。
+     判定：没有浏览器工具栏（outerHeight − innerHeight ≈ 0）且是鼠标精度指针 → 认出独立窗口，
+     把顶部整条布局下移 34px 让开。CSS 侧只有一个变量 --tt-top-inset。 */
+  (function applyTopInset() {
+    try {
+      if (navigator.webdriver) return;          // 自动化环境不加，别把测试几何挪走
+      const mq = window.matchMedia;
+      if (!mq) return;
+      const standalone = (mq('(display-mode: standalone)').matches) || (navigator.standalone === true);
+      const chromeH = (window.outerHeight || 0) - (window.innerHeight || 0);
+      const noChrome = chromeH >= 0 && chromeH <= 6;   // 没有标签栏/工具栏 = 独立窗口
+      /* 必须同时是鼠标精度指针：iPhone 装到主屏也是 standalone，但那边顶上是状态栏/刘海（
+         内容本来就排在它下面），加这一夹反而白让 30px。粗指针一律不加。 */
+      const fine = mq('(pointer: fine)').matches;
+      if (fine && (standalone || noChrome)) {
+        /* 34px ≈ 独立窗口标题栏（那条拖拽区）的高度，再留几像素余量。 */
+        document.documentElement.style.setProperty('--tt-top-inset', '34px');
+      }
+    } catch (e) {}
+  })();
   let _hlArticle = null;   // 数据页点文章小卡 → 回首页要高亮的那一篇（§5.4）
   /* ---- 3.0 单词本（M3，PRD §6）----
      2026-10-10 ② 下线「连状态系统一起删」：五态档位与筛选整套退役（原词表全局经报告 A5

@@ -169,21 +169,35 @@ test('坐标兜底不越权：今日面板开着时，点左上角坐标不退�
   await expect(page.locator('body'), '面板开着时坐标兜底要让位').toHaveClass(/task-mode/);
 });
 
-/* 任务条上的返回（2026-12-11 第四轮）：顶部那颗在 Safari 上反复点不动，这里给一条
-   住在「用户天天在点」的那条栏里的出口 —— 它不依赖头部那套玻璃/穿透，点得到就是点得到。 */
-test('任务条返回键：点一下就回首页（顶部那颗的兜底）', async ({ page }) => {
+/* 独立窗口让位（2026-12-11 第五轮）：Safari「添加到程序坞」的网页应用没有独立标题栏，
+   红黄绿三颗灯直接压在网页上，那一条是窗口拖拽区 —— 落进去的点系统拿去拖窗口，DOM 一个事件都收不到。
+   外壳认出独立窗口时把 --tt-top-inset 设成 34px，顶部整条（固定头 + 正文内距）一起下移。
+   这条锁三件事：① 返回键整颗落到 34px 以下；② 头部不吃正文；③ 照样点得动。
+   自动化环境里 applyTopInset 会自己跳过（navigator.webdriver），所以这里手动写变量。 */
+test('独立窗口让位：设了 --tt-top-inset 之后，顶部返回键仍在标题栏拖拽区之下且照样能点', async ({ page }) => {
   await stubData(page, SIX);
   await page.goto(`${rootUrl}/index.html#/home`);
   await waitAppReady(page);
   await page.evaluate(() => { TASK.resetV2(); TASK.initPlan(15); });
   await page.reload();
   await waitAppReady(page);
+  await page.evaluate(() => document.documentElement.style.setProperty('--tt-top-inset', '34px'));
   await page.locator('.art-card .a-open').first().click();
   await expect(page.locator('body')).toHaveClass(/task-mode/);
-  await expect(page.locator('#tbBack')).toBeVisible();
-  await page.locator('#tbBack').click();
-  await expect(page.locator('body')).not.toHaveClass(/task-mode/);
-  await expect(page.locator('#taskBar')).not.toHaveClass(/show/);
+  const g = await page.evaluate(() => {
+    const r = (s: string) => (document.querySelector(s) as HTMLElement).getBoundingClientRect();
+    return {
+      backTop: Math.round(r('#ttBack').top), backBottom: Math.round(r('#ttBack').bottom),
+      headBottom: Math.round(r('.reader-head').bottom), firstSentTop: Math.round(r('#art .sent').top),
+    };
+  });
+  expect(g.backTop, `返回键顶边要在 34px 之下（实测 ${g.backTop}）`).toBeGreaterThanOrEqual(34);
+  expect(g.backBottom, '整颗键都在拖拽区之下').toBeLessThan(g.headBottom + 1);
+  expect(g.headBottom, '头部不许压到正文第一句').toBeLessThan(g.firstSentTop);
+  const box = await page.locator('#ttBack').boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await expect(page.locator('body'), '下移之后照样点得动').not.toHaveClass(/task-mode/);
 });
 
 /* 左上角兜底区（2026-12-11 第四次报障）：按钮矩形判了三次都没治好，说明「看得见的位置」和
@@ -372,9 +386,10 @@ test.describe('3.0 文章任务模式（按篇队列）', () => {
     await page.locator('.art-card').first().click();
     await expect(page.locator('#taskBar')).toBeVisible();
     expect(await page.locator('#tbExit').count(), '✕ 已删').toBe(0);
-    /* 2026-12-11（用户第四次报「顶部返回点不动」）：条上补了一颗**返回**圆钮 #tbBack（图标与顶部同款）。
-       它不是当年那颗「✕ 退出」：不带确认态、点一下直接回首页，所以 data-state 仍不该出现 exit。 */
-    expect(await page.locator('#tbBack').count(), '条上那颗是「返回」，不是 ✕').toBe(1);
+    /* 2026-12-11 用户否掉了「条上再补一颗返回」：「别乱搞啊。你再左下角也增加了返回？」——
+       条左端本来就是「通读 · 今天 N/M」，塞颗箭头既抢位又和顶部重复，已拆掉。
+       这条锁住它别回来：条上不许再有左箭头类退出键。 */
+    expect(await page.locator('#tbBack').count(), '条上不该再有一颗返回').toBe(0);
     expect(await page.locator('#tbStay').count(), '「继续做」已删').toBe(0);
     expect(await page.locator('#tbQuit').count(), '「退出」确认键已删').toBe(0);
     // 头部「返回」→ 直接退出，中途不出现 data-state=exit 的确认态
