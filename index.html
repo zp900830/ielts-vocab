@@ -1835,6 +1835,16 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
   .task-bar .tb-sub { font-size: 11px; color: #56625b; line-height: 1.4; min-width: 0;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  /* 任务条上的返回（2026-12-11）：与顶部圆钮同图标、与 .tb-btn.again 同皮。 */
+  .task-bar .tb-back { flex: none; width: 30px; height: 30px; padding: 0; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--card); color: var(--text); border: 1px solid var(--border);
+    font-size: 17px; line-height: 1; cursor: pointer; transition: filter var(--t-hover); }
+  .task-bar .tb-back:active { filter: brightness(.92); }
+  .task-bar .tb-back::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
+  .task-bar .tb-back { position: relative; }
+  @media (hover: hover) { .task-bar .tb-back:hover { border-color: var(--accent); color: var(--accent-deep); } }
+  body.dark .task-bar .tb-back { background: var(--card); color: var(--text); border-color: var(--border); }
   .task-bar .tb-btns { display: flex; gap: 6px; flex: none; align-items: center; justify-content: flex-end; }
   .task-bar .tb-btn { border: none; border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 600; cursor: pointer; transition: filter var(--t-hover);
     align-items: center; justify-content: center; }
@@ -2119,7 +2129,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
     padding: 6px 14px 6px 6px;
     background: rgba(255,255,255,.42);
     border: 1px solid rgba(255,255,255,.5); border-radius: 999px; box-shadow: 0 3px 14px rgba(30,60,48,.08);
-    pointer-events: none; transition: padding var(--iel-t), top var(--iel-t); }
+    pointer-events: auto; transition: padding var(--iel-t), top var(--iel-t); }
   .reader-head::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
     -webkit-backdrop-filter: var(--iel-blur); backdrop-filter: var(--iel-blur); pointer-events: none; }
   .reader-head .r-title { pointer-events: none; transition: font-size var(--iel-t); }
@@ -3575,6 +3585,11 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
          条上的进度/按钮才算「在 landmark 里」（axe best-practice region）。 -->
     <div class="task-bar" id="taskBar" data-state="idle" role="region" aria-label="学习任务条">
       <div class="tb-body">
+      <!-- 返回（2026-12-11 第四轮）：顶部那颗圆钮在 Safari 上反复「看得见点不动」，
+           这里是**一定点得到**的那一颗 —— 它住在任务条里，而这条的「上一句/再来/下一句」
+           用户天天在点。图标与顶部那颗同一个（ri-arrow-left-s-line），语义一致。
+           位置放在文字块左边而不是控件行里：跟「上一句」挨着容易误触。 -->
+      <button class="tb-back" id="tbBack" type="button" onclick="TASK.exitTaskMode()" title="返回首页" aria-label="返回首页"><i class="ri-arrow-left-s-line" aria-hidden="true"></i></button>
       <div class="tb-text">
         <!-- 他 2026-09-22：「底部按钮上方那些文字一堆，都没耐心看」→ 条上只留三个数：
              进度（大字 n/N + 一条进度条，不再用文字复述）、还剩多久（唯一一个能行动的数）、本次多久（右端小表）。

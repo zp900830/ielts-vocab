@@ -1986,7 +1986,19 @@
     };
     const nearby = (x, y) => {
       const a = area();
-      return !!a && x >= a.l && x <= a.r && y >= a.t && y <= a.b;
+      if (a && x >= a.l && x <= a.r && y >= a.t && y <= a.b) return true;
+      /* 左上角兜底区（2026-12-11 第四次报障后加）：前三次都按「按钮矩形」判，仍然没治好。
+         如果 WebKit 把这条玻璃头部的**绘制位置**和布局盒算岔了（画的在左上角、命中盒在别处），
+         矩形判定就永远差一拍 —— 用户点着看得见的圆钮，坐标却不在盒子里。
+         这里再给一个「不看按钮盒子」的区域：标题左边那条竖带到视口顶，算按了返回。
+         右界取标题左缘 -2px（手机档标题更靠左，自然收窄），左界保底 44px。 */
+      if (y > 72) return false;
+      let right = 110;
+      try {
+        const t = document.getElementById('ttTitle');
+        if (t) { const tr = t.getBoundingClientRect(); if (tr.width) right = Math.min(110, tr.left - 2); }
+      } catch (e) {}
+      return x <= Math.max(44, right);
     };
     /* 延到下一帧再判：正常路径（委托的 click）在这一帧里已经退完，body 不再带 task-mode，
        这里直接返回；只有「谁都没退成」时才补一发。 */
