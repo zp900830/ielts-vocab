@@ -432,9 +432,12 @@
   .cmp-card .nb-cmp th:nth-child(2), #lcDrawer .cmp .nb-cmp th:nth-child(2) { width: 37%; }
   .cmp-card .nb-cmp th:nth-child(3), #lcDrawer .cmp .nb-cmp th:nth-child(3) { width: 43%; }
   @media (max-width: 700px) {
-    .cmp-card .nb-cmp th:nth-child(1), #lcDrawer .cmp .nb-cmp th:nth-child(1) { width: 25%; }
-    .cmp-card .nb-cmp th:nth-child(2), #lcDrawer .cmp .nb-cmp th:nth-child(2) { width: 35%; }
-    .cmp-card .nb-cmp th:nth-child(3), #lcDrawer .cmp .nb-cmp th:nth-child(3) { width: 40%; }
+    .cmp-card .nb-cmp th:nth-child(1), #lcDrawer .cmp .nb-cmp th:nth-child(1) { width: 27%; }
+    .cmp-card .nb-cmp th:nth-child(2), #lcDrawer .cmp .nb-cmp th:nth-child(2) { width: 34%; }
+    .cmp-card .nb-cmp th:nth-child(3), #lcDrawer .cmp .nb-cmp th:nth-child(3) { width: 39%; }
+    .cmp-card .nb-cmp .nb-tw, .cmp-card .nb-cmp .nb-thw, #lcDrawer .cmp .nb-cmp .nb-tw, #lcDrawer .cmp .nb-cmp .nb-thw { padding-left: 4px; padding-right: 4px; }
+    .cmp-card .nb-cmp .nb-tw, #lcDrawer .cmp .nb-cmp .nb-tw { font-size: 11.5px; }
+    .cmp-card .nb-cmp .nb-tw .nb-tp, #lcDrawer .cmp .nb-cmp .nb-tw .nb-tp { font-size: 10px; }
   }
   .cmp-card .nb-cmp .nb-tw, #lcDrawer .cmp .nb-cmp .nb-tw { white-space: normal; overflow-wrap: anywhere; }
   .cmp-card .nb-cmp .nb-tw .nb-tp, #lcDrawer .cmp .nb-cmp .nb-tw .nb-tp { display: block; font-weight: 400; color: var(--muted); font-size: 10.5px; line-height: 1.35; margin-top: 1px; overflow-wrap: anywhere; }
@@ -3668,7 +3671,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
       /* 数据缓存版本：必须等于 data/ 三个 JSON 的内容哈希，由 scripts/validate_data.py 校验。
          不写它，iOS Safari 会按 Last-Modified 启发式缓存 —— 课文改了、词表没改，句序与词表就会错位。
          改了数据忘了 bump 会直接让门禁 FAIL，而不是静默服务旧数据。 */
-      const SHADOW_DATA_VER = "a58c480708";
+      const SHADOW_DATA_VER = "ecccf9e36f";
       async function loadData() {
         if (dataReady) return;
         const art = document.getElementById('art');
