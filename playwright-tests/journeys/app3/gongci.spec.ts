@@ -618,4 +618,69 @@ test.describe('攻词验证层 v3', () => {
     await expect(target).toBeVisible({ timeout: 5000 });
     await expect(target).toHaveAttribute('data-w', /accommodation|reputation/);
   });
+  test('学一学自动连读：先读单词再读今日原句，可关并持久化，手动点读不叠音', async ({ page }) => {
+    // 用 init script 在每次页面加载时挂 Spy 到全局 speakAside：同步触发结束回调，记录朗读文本与口音
+    await page.addInitScript(() => {
+      const w = window as unknown as {
+        __spoken: Array<{ text: string; acc?: string }>;
+        speakAside?: (t: string, acc?: string, cb?: () => void) => void;
+      };
+      w.__spoken = [];
+      const t0 = Date.now();
+      const iv = window.setInterval(() => {
+        if (typeof w.speakAside === 'function') {
+          window.clearInterval(iv);
+          w.speakAside = (text: string, acc?: string, cb?: () => void) => {
+            w.__spoken.push({ text, acc });
+            if (typeof cb === 'function') cb();
+          };
+        } else if (Date.now() - t0 > 10000) window.clearInterval(iv);
+      }, 5);
+    });
+    await fresh(page);
+    await seed(page, {
+      todaySents: [0],
+      extra: [{ type: 'screen_unknown', w: 'accommodation' }],
+    });
+    await openGongci(page);
+    await expect(page.locator('.gc-page')).toHaveAttribute('data-gc-phase', 'learn');
+    const learn = page.locator('[data-gc-card="learn"]');
+    await expect(learn.locator('[data-gc-autoread]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(learn.locator('[data-gc-autoread]')).toHaveText('自动朗读 开');
+
+    // 进入词卡自动读：单词 → 原句（美式）；顺序与文本都对
+    await expect.poll(async () => page.evaluate(() => (window as unknown as { __spoken: Array<{ text: string }> }).__spoken.map((x) => x.text)))
+      .toEqual(['accommodation', 'Our accommodations near campus is cheap and quiet.']);
+    const spoken = await page.evaluate(() => (window as unknown as { __spoken: Array<{ acc?: string }> }).__spoken.map((x) => x.acc));
+    expect(spoken).toEqual(['us', 'us']);
+
+    // 关闭自动朗读：落 localStorage，不再自动读
+    await learn.locator('[data-gc-autoread]').click();
+    await expect(learn.locator('[data-gc-autoread]')).toHaveAttribute('aria-pressed', 'false');
+    await expect(learn.locator('[data-gc-autoread]')).toHaveText('自动朗读 关');
+    expect(await page.evaluate(() => localStorage.getItem('ielts.gc.autoread'))).toBe('0');
+    await page.evaluate(() => {
+      const w = window as unknown as { __spoken: Array<{ text: string }> };
+      w.__spoken.length = 0;
+    });
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => (window as unknown as { __spoken: Array<{ text: string }> }).__spoken.length)).toBe(0);
+
+    // 重新打开：立刻恢复自动连读，开关落库
+    await learn.locator('[data-gc-autoread]').click();
+    await expect(learn.locator('[data-gc-autoread]')).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate(() => localStorage.getItem('ielts.gc.autoread'))).toBe('1');
+    await expect.poll(async () => page.evaluate(() => (window as unknown as { __spoken: Array<{ text: string }> }).__spoken.map((x) => x.text)))
+      .toEqual(['accommodation', 'Our accommodations near campus is cheap and quiet.']);
+
+    // 手动点读会取消掉还没播的自动队列：只读手动这一条，不再接原句
+    await page.evaluate(() => {
+      const w = window as unknown as { __spoken: Array<{ text: string }> };
+      w.__spoken.length = 0;
+    });
+    await learn.locator('.gc-word-btn').click();
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => (window as unknown as { __spoken: Array<{ text: string }> }).__spoken.map((x) => x.text)))
+      .toEqual(['accommodation']);
+  });
 });

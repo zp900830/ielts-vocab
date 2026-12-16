@@ -3570,6 +3570,14 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
   .gc-finish-export-actions .gc-ghost { flex: 1; min-height: 44px; font-size: 12.5px; padding: 0 10px; }
   .gc-finish-export-actions i { margin-right: 4px; font-size: 14px; }
   .gc-extra-actions .gc-ghost { width: 100%; max-width: 360px; }
+  .gc-learn-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .gc-learn-bar .gc-step-tag { margin-bottom: 0; }
+  .gc-auto-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 11px;
+    margin: -8px -6px -8px 0; border: none; border-radius: 999px; background: transparent; color: var(--muted);
+    font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .gc-auto-btn i { font-size: 14px; }
+  .gc-auto-btn.on { color: var(--accent-text); background: var(--accent-soft); }
+  @media (hover: hover) { .gc-auto-btn:hover { background: var(--accent-soft); } }
   /* 按钮反馈与键盘焦点 */
   .gc-page button, .gc-entry { -webkit-tap-highlight-color: transparent; touch-action: manipulation;
     transition: background-color .16s ease, border-color .16s ease, color .16s ease,
@@ -6152,9 +6160,10 @@ let listenOn = false;
     if (idle || NEED_GESTURE) { go(); return; } // iOS：手势内必须同步起播（上面已 cancel，清队列无重叠之忧）
     setTimeout(go, 150);
     }
-    function speakAside(text, acc) {
+    function speakAside(text, acc, cb) {
     // 旁路发音：连播中点词只duck一下，播完自动回到原位续播；token 守卫防连点旧回调抢跑。
     // acc（可选）：'uk'/'us' —— 词卡音标按钮指定口音朗读（词库面板 2026-10-10 照搬 1.0 交互）
+    // cb（可选）：本次旁路朗读结束（或被新播放顶掉）时回调；攻词学一学「先词后句」连读用。
     const wasPlaying = playing, resumeIdx = idx, my = speakToken + 1;
     if (wasPlaying) {
     playing = false;
@@ -6164,8 +6173,11 @@ let listenOn = false;
     // 注意：这里不手动 speakToken++，下面 speak() 内会 ++ 一次使旧链失效；
     // 若提前 ++ 会导致回调里的 my 对不上、播完回不到原位续播
     }
-    speak(text, () => { if (my !== speakToken) return; if (wasPlaying) playFrom(resumeIdx); },
-      acc ? { voiceAcc: acc === 'us' ? 'en-US' : 'en-GB' } : undefined);
+    speak(text, () => {
+      if (my !== speakToken) return;
+      if (wasPlaying) playFrom(resumeIdx);
+      try { if (typeof cb === 'function') cb(); } catch (e) {}
+    }, acc ? { voiceAcc: acc === 'us' ? 'en-US' : 'en-GB' } : undefined);
     }
     let _AC = null;
     function unlockAudio() {

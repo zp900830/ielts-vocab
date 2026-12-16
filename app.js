@@ -432,10 +432,79 @@
     const y = new Date().getFullYear();
     return (d.getFullYear() !== y ? d.getFullYear() + '年' : '') + (d.getMonth() + 1) + '月' + d.getDate() + '日';
   }
-  function gcSpeak(text) {
+  function gcSpeak(text, cb) {
     const s = String(text == null ? '' : text).trim();
-    if (!s) return;
-    try { if (typeof speakAside === 'function') speakAside(s, 'us'); } catch (e) {}
+    if (!s) { if (typeof cb === 'function') cb(); return; }
+    try { if (typeof speakAside === 'function') speakAside(s, 'us', cb); else if (typeof cb === 'function') cb(); }
+    catch (e) { if (typeof cb === 'function') cb(); }
+  }
+  /* 学一学自动朗读：进入词卡 / 切词 / 切原句时，自动「先读单词，再读当前原句」。
+     开关记忆在 localStorage；手动点喇叭会取消未播完的自动队列，避免两句叠着读。 */
+  function gcAutoReadEnabled() {
+    try { return localStorage.getItem('ielts.gc.autoread') !== '0'; } catch (e) { return true; }
+  }
+  let _gcAuto = { token: 0, timer: null, fallback: null, key: '', lastWord: '' };
+  function gcAutoCancel() {
+    _gcAuto.token++;
+    if (_gcAuto.timer) { clearTimeout(_gcAuto.timer); _gcAuto.timer = null; }
+    if (_gcAuto.fallback) { clearTimeout(_gcAuto.fallback); _gcAuto.fallback = null; }
+  }
+  function gcAutoStillOnLearn() {
+    try {
+      if (!window.APP3 || typeof window.APP3.current !== 'function' || window.APP3.current() !== 'gongci') return false;
+      const page = document.querySelector('.gc-page');
+      return !!(page && page.getAttribute('data-gc-phase') === 'learn');
+    } catch (e) { return false; }
+  }
+  function gcAutoPlayLearn(word, sentence, speakWord) {
+    if (!speakWord && !sentence) return;
+    gcAutoCancel();
+    const tok = _gcAuto.token;
+    const saySentence = () => {
+      if (tok !== _gcAuto.token) return;
+      if (!gcAutoReadEnabled() || !gcAutoStillOnLearn()) return;
+      if (!sentence || sentence.toLowerCase() === String(word || '').toLowerCase()) return;
+      _gcAuto.timer = setTimeout(() => {
+        _gcAuto.timer = null;
+        if (tok !== _gcAuto.token) return;
+        if (!gcAutoReadEnabled() || !gcAutoStillOnLearn()) return;
+        gcSpeak(sentence);
+      }, 280);
+    };
+    if (speakWord && word) {
+      let done = false;
+      const onWordDone = () => {
+        if (done) return; done = true;
+        if (_gcAuto.fallback) { clearTimeout(_gcAuto.fallback); _gcAuto.fallback = null; }
+        if (tok !== _gcAuto.token) return;
+        saySentence();
+      };
+      // 兜底：部分浏览器朗读结束回调不触发时，按词长估算后仍尝试接读原句。
+      _gcAuto.fallback = setTimeout(onWordDone, Math.max(1500, String(word).length * 170 + 700));
+      gcSpeak(word, onWordDone);
+    } else {
+      saySentence();
+    }
+  }
+  function gcMaybeAutoLearn(today) {
+    if (!gcAutoReadEnabled() || !gcAutoStillOnLearn()) return;
+    const w = _gc.studyBatch && _gc.studyBatch[_gc.studyIdx];
+    if (!w) return;
+    const info = gcInfo(w);
+    const list = gcTodaySentencesFor(w, today);
+    let sentKey = '', sentText = '';
+    if (list.length) {
+      const idx = Math.max(0, Math.min(_gc.learnSentIdx || 0, list.length - 1));
+      const it = list[idx];
+      sentKey = 's' + it.s; sentText = it.clean || '';
+    } else if (info && info.ex) {
+      sentKey = 'ex'; sentText = info.ex;
+    }
+    const key = w + '|' + sentKey;
+    if (key === _gcAuto.key) return;
+    const sameWord = _gcAuto.lastWord === w;
+    _gcAuto.key = key; _gcAuto.lastWord = w;
+    gcAutoPlayLearn(w, sentText, !sameWord);
   }
   function gcAttr(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
@@ -678,8 +747,14 @@
     const g = st ? window.ShadowPlan.gongciState(st, w) : null;
     const isLast = _gc.studyIdx >= _gc.studyBatch.length - 1;
     const learnTag = `学一学 · ${_gc.studyIdx + 1}/${_gc.studyBatch.length}`;
+    const autoOn = gcAutoReadEnabled();
     return `<section class="gc-card gc-center" data-gc-card="learn">
-      <span class="gc-step-tag">${learnTag}</span>
+      <div class="gc-learn-bar">
+        <span class="gc-step-tag">${learnTag}</span>
+        <button type="button" class="gc-auto-btn${autoOn ? ' on' : ''}" data-gc-autoread aria-pressed="${autoOn}" aria-label="自动朗读单词和原句">
+          <i class="ri-volume-up-line" aria-hidden="true"></i>自动朗读 ${autoOn ? '开' : '关'}
+        </button>
+      </div>
       <button type="button" class="gc-word-btn gc-word" data-gc-speak="word">${esc(w)}</button>
       <div class="gc-phon"><span class="gc-ipa">${esc(phon)}</span>${gcVoiceBtn()}</div>
       ${info.m ? `<div class="gc-def">${esc(info.m)}</div>` : ''}
@@ -957,11 +1032,13 @@
     const today = gcTodayInfo();
     if (!today) { view.innerHTML = loadingHtml(); return; }
     if (today.paused) {
+      gcAutoCancel();
       view.innerHTML = `<div class="gc-page" data-gc-phase="paused">${gcHeaderHtml(today)}${gcPausedHtml(today)}</div>`;
       gcBindEvents(view, 'paused', today);
       return;
     }
     const phase = gcResolvePhase(today);
+    if (phase !== 'learn') gcAutoCancel();
     let card = '';
     if (phase === 'review') {
       const word = (_gc.feedback && _gc.feedback.word) || today.reviewQueue[0] || '';
@@ -997,6 +1074,7 @@
     }
     view.innerHTML = `<div class="gc-page" data-gc-phase="${phase}" data-gc-screen-source="${esc(_gc.screenSource || 'today')}">${gcHeaderHtml(today)}${gcGuideHtml(phase)}${card}</div>`;
     gcBindEvents(view, phase, today);
+    if (phase === 'learn') gcMaybeAutoLearn(today);
   }
 
   function gcSubmit() {
@@ -1315,7 +1393,7 @@
             text = window.ShadowPlan.gongciCleanSentence(raw);
           }
         }
-        if (text) gcSpeak(text);
+        if (text) { gcAutoCancel(); gcSpeak(text); }
       });
     });
     view.querySelectorAll('[data-gc-screen]').forEach((btn) => {
@@ -1348,6 +1426,14 @@
     if (bNext) bNext.addEventListener('click', () => { _gc.batchPage = (_gc.batchPage || 0) + 1; gcRerender(); });
     const learnNext = view.querySelector('[data-gc-learn-next]');
     if (learnNext) learnNext.addEventListener('click', gcLearnNext);
+    const autoBtn = view.querySelector('[data-gc-autoread]');
+    if (autoBtn) autoBtn.addEventListener('click', () => {
+      const next = !gcAutoReadEnabled();
+      try { localStorage.setItem('ielts.gc.autoread', next ? '1' : '0'); } catch (e) {}
+      gcAutoCancel();
+      _gcAuto.key = ''; _gcAuto.lastWord = '';
+      gcRerender();
+    });
     const sPrev = view.querySelector('[data-gc-sent-prev]');
     if (sPrev) sPrev.addEventListener('click', () => { _gc.learnSentIdx = Math.max(0, (_gc.learnSentIdx || 0) - 1); gcRerender(); });
     const sNext = view.querySelector('[data-gc-sent-next]');
@@ -1362,6 +1448,7 @@
       btn.addEventListener('click', () => {
         const s = Number(btn.getAttribute('data-gc-jump'));
         const w = btn.getAttribute('data-gc-jump-word') || (_gc.feedback && _gc.feedback.word) || _gc.currentWord || '';
+        gcAutoCancel();
         if (window.TASK && typeof TASK.gcJump === 'function') TASK.gcJump(w, s);
       });
     });
