@@ -74,6 +74,8 @@ const AXE_UNCALCULABLE: { sel: string; why: string }[] = [
   { sel: '.mp-cta', why: '「我的」浮窗主 CTA：同款 --grad 渐变' },
   { sel: '.mp-login-btn', why: '「我的」浮窗去登录按钮：与 .mp-cta 同款 --grad 渐变，同上' },
   { sel: '.st-open-me', why: '空态主 CTA：同款 --grad 渐变' },
+  { sel: '.gc-e-go', why: '首页攻词入口主按钮：同款 --grad 渐变 CTA（白字 1.90:1 为用户知情取舍，同 .b-go）' },
+  { sel: '.gc-primary', why: '攻词页推进按钮：同款 --grad 渐变 CTA，同上' },
   { sel: '.tb-btn.next', why: '任务条推进键：--grad 渐变底' },
   { sel: '.tb-btn.quit', why: '任务条收工键：--grad 渐变底' },
   { sel: '.task-bar', why: '玻璃任务条：背景是 linear-gradient + backdrop-filter + ::before 伪元素，axe 只看元素/祖先背景，判不了' },
