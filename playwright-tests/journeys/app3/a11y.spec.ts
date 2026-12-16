@@ -20,7 +20,7 @@ import { test, expect } from '../../fixtures';
 import { AxeBuilder } from '@axe-core/playwright';
 
 declare const TASK: {
-  resetV2(): void; initPlan(minutes: number): void;
+  resetV2(): void; initPlan(minutes: number): void; readDone(i: number): void;
 };
 
 const rootUrl = process.env.E2E_ROOT_URL || '';
@@ -227,6 +227,14 @@ test.describe('3.0 无障碍（axe，WCAG A/AA）', () => {
     await page.goto(`${rootUrl}/index.html#/listen`);
     await expect(page.locator('div.listen-page')).toBeVisible();
     await lightAndDark(page, '随身听');
+  });
+
+  test('攻词页（测一测）：浅色 + 深色无 axe 违规、无未登记的对比度 incomplete', async ({ page }) => {
+    await bootHome(page);
+    await page.evaluate(() => { TASK.readDone(0); });
+    await page.goto(`${rootUrl}/index.html#/gongci`);
+    await expect(page.locator('.gc-page')).toHaveAttribute('data-gc-phase', 'screen');
+    await lightAndDark(page, '攻词页·测一测');
   });
 
   test('「我的」浮窗：浅色 + 深色无 axe 违规、无未登记的对比度 incomplete', async ({ page }) => {
