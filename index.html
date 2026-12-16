@@ -513,6 +513,13 @@
   #startPickPop .sp-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
   .w { color: var(--accent-text); font-weight: 600; cursor: pointer;
     border-bottom: 2px solid rgba(12,156,116,.35); padding: 0 1px; border-radius: 2px; }
+  /* 攻词薄弱词（不认识/答错/强化中）：刷句正文橙色下划线标记，区别于普通目标词。 */
+  .w.weak { border-bottom-color: #e8892b; }
+  body.dark .w.weak { border-bottom-color: #ffb35c; }
+  body.hide-gl .w.weak { border-bottom: 2px solid #e8892b; }
+  body.dark.hide-gl .w.weak { border-bottom-color: #ffb35c; }
+  .w.gc-jump-target { background: rgba(232,137,43,.18); border-bottom-color: #e8892b;
+    box-shadow: 0 0 0 3px rgba(232,137,43,.28); border-radius: 4px; }
   @media (hover: hover) { .w:hover { background: rgba(12,156,116,.1); } }
   .gl { font-family: var(--sans); font-size: 12px; font-weight: 400; color: var(--muted);
     margin-left: 2px; white-space: nowrap; }
@@ -1849,6 +1856,9 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
      且没有 task-mode，一颗都不许露脸。 */
   #tbPrev { display: none; }
   body.task-mode .task-bar[data-state="read"] #tbPrev { display: inline-flex; }
+  /* 攻词入口只出现在收工态（刷句完成页）：读中不打扰、不弹题（红线）。 */
+  #tbGongci { display: none; }
+  body.task-mode .task-bar[data-state="done"] #tbGongci { display: inline-flex; }
   .task-bar .tb-btn.quit { background: var(--grad); color: var(--cta-ink); box-shadow: var(--grad-shadow); }
   /* 一行摆得下摆不下，全看窄屏这几颗收得多狠：
      ① 通读态下翻句三颗退成纯图标。（2026-10-10 ② 挖空选词删除前，「② 态只有 #tbNext
@@ -1862,10 +1872,12 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
     .task-bar .tb-btn { padding: 6px 11px; }
     body.task-mode .task-bar[data-state="read"] #tbPrev,
     body.task-mode .task-bar[data-state="read"] #tbAgain,
-    body.task-mode .task-bar[data-state="read"] #tbNext { font-size: 0; padding: 6px 0; width: 44px; }
+    body.task-mode .task-bar[data-state="read"] #tbNext,
+    body.task-mode .task-bar[data-state="done"] #tbGongci { font-size: 0; padding: 6px 0; width: 44px; }
     body.task-mode .task-bar[data-state="read"] #tbPrev i,
     body.task-mode .task-bar[data-state="read"] #tbAgain i,
-    body.task-mode .task-bar[data-state="read"] #tbNext i { font-size: 16px; }
+    body.task-mode .task-bar[data-state="read"] #tbNext i,
+    body.task-mode .task-bar[data-state="done"] #tbGongci i { font-size: 16px; }
     /* 窄屏放不下「读到第 N 句」，而任务条已经在说 0/24 —— 与其截成"读到…"不如不说。
        选择器多带一层 .task-bar：下面 .tb-play .ab-right 那条会按顺序盖过来，光靠 .tb-play 压不住。 */
     .task-bar .tb-play .ab-right { display: none; }
@@ -3385,7 +3397,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
   .gc-choice { flex: 1; min-height: 56px; border-radius: 16px; border: 1px solid var(--border);
     background: var(--bg); color: var(--text); font-size: 16px; font-weight: 700; cursor: pointer;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-  .gc-choice kbd { font-family: inherit; font-size: 11px; font-weight: 500; color: var(--muted); opacity: .8; }
+  .gc-choice kbd { font-family: inherit; font-size: 11px; font-weight: 600; color: var(--muted); }
   .gc-choice.gc-no { color: var(--danger-ink); border-color: rgba(224,122,95,.4); }
   .gc-choice.gc-yes { color: var(--accent-text); border-color: var(--accent-line); background: var(--accent-soft); }
   @media (hover: hover) {
@@ -3442,6 +3454,84 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
   body.dark .gc-input { background: var(--bg); color: var(--text); }
   body.dark .gc-choice { background: var(--bg); }
   body.dark .gc-choice.gc-yes { background: var(--accent-soft); }
+  /* ---- v3/v3.1 攻词验证层新增界面 ---- */
+  .gc-subline { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    font-size: 12.5px; color: var(--muted); margin: 2px 0 12px; }
+  .gc-linkbtn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 10px;
+    border: none; background: transparent; color: var(--accent-text); font: inherit; font-size: 12.5px;
+    font-weight: 600; cursor: pointer; border-radius: 999px; }
+  @media (hover: hover) { .gc-linkbtn:hover { background: var(--accent-soft); } }
+  .gc-guide { background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: 16px;
+    padding: 12px 14px; margin-bottom: 12px; font-size: 13px; color: var(--text); line-height: 1.65; }
+  .gc-guide ol { margin: 0 0 8px; padding-left: 20px; }
+  .gc-guide li { margin: 2px 0; }
+  .gc-guide .gc-ghost { min-height: 44px; }
+  .gc-hint-soft { font-size: 12.5px; color: var(--muted); line-height: 1.6; margin: 8px 0 0; text-align: left; }
+  .gc-card.gc-center .gc-hint-soft { text-align: center; }
+  .gc-pause-editor { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px;
+    margin-bottom: 12px; font-size: 13px; color: var(--muted); }
+  .gc-pause-editor b { min-width: 22px; text-align: center; color: var(--text); font-variant-numeric: tabular-nums; }
+  .gc-tbtn { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--card); color: var(--accent-text); font-size: 16px; font-weight: 700; cursor: pointer; line-height: 1; }
+  .gc-screen-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    margin-bottom: 6px; }
+  .gc-screen-bar .gc-step-tag { margin-bottom: 0; }
+  .gc-mode-switch { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden;
+    background: var(--bg); }
+  .gc-mode-btn { min-height: 44px; padding: 0 12px; border: none; background: transparent; color: var(--muted);
+    font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+  .gc-mode-btn.on { background: var(--accent-soft); color: var(--accent-text); }
+  .gc-undo { min-height: 44px; }
+  .gc-undo[disabled], .gc-ghost[disabled], .gc-mode-btn[disabled] { opacity: .42; cursor: default; }
+  .gc-screen-meta { display: flex; align-items: center; justify-content: center; gap: 6px 12px; flex-wrap: wrap;
+    font-size: 12px; color: var(--muted); margin: 4px 0 12px; font-variant-numeric: tabular-nums; }
+  .gc-added { color: var(--accent-text); font-weight: 700; background: var(--accent-soft);
+    padding: 1px 8px; border-radius: 999px; }
+  .gc-batch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  .gc-b-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px;
+    padding: 6px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg);
+    cursor: pointer; text-align: left; }
+  .gc-b-row.is-unknown { border-color: var(--note-line); background: var(--note-soft); }
+  .gc-b-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+  .gc-b-word { font-family: var(--serif); font-size: 16px; color: var(--text); line-height: 1.25; word-break: break-word; }
+  .gc-b-phon { font-size: 11.5px; color: var(--muted); line-height: 1.3; word-break: break-word; }
+  .gc-b-mark { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 12px; color: var(--muted); }
+  .gc-b-check { width: 22px; height: 22px; accent-color: var(--accent-bright); }
+  .gc-batch-nav { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px;
+    font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .gc-batch-nav .gc-ghost { min-height: 44px; }
+  .gc-leech { margin-top: 12px; padding: 10px 12px; border-radius: 12px; text-align: left;
+    background: var(--note-soft); border: 1px solid var(--note-line); color: var(--danger-ink);
+    font-size: 12.5px; font-weight: 600; line-height: 1.6; }
+  .gc-sent-block, .gc-reinforce-list { margin-top: 14px; padding: 12px 14px; border-radius: 14px;
+    background: var(--bg); border: 1px solid var(--border); text-align: left; }
+  .gc-sent-head, .gc-reinforce-title { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 12px; font-weight: 700; color: var(--accent-text); margin-bottom: 6px; flex-wrap: wrap; }
+  .gc-sent-nav { display: inline-flex; gap: 6px; }
+  .gc-sent-nav .gc-ghost { min-height: 44px; padding: 0 12px; }
+  .gc-jump-btn { min-height: 44px; margin-top: 8px; }
+  .gc-sent-item { padding: 8px 0; border-top: 1px dashed var(--border); }
+  .gc-sent-item:first-of-type { border-top: 0; }
+  .gc-fb-sent { margin-top: 10px; }
+  .gc-fb-sent .gc-ex { font-size: 15px; }
+  .gc-finish-breakdown { font-size: 12.5px; color: var(--muted); line-height: 1.65; margin: 4px 0 10px; }
+  .gc-deferred { font-size: 12.5px; color: var(--danger-ink); background: var(--note-soft);
+    border: 1px solid var(--note-line); border-radius: 12px; padding: 8px 12px; margin: 8px 0; line-height: 1.6; }
+  .gc-extra-actions { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 12px; }
+  .gc-extra-actions .gc-ghost { min-height: 44px; }
+  .gc-weekly-result, .gc-history-result { font-size: 12.5px; color: var(--accent-text); background: var(--accent-soft);
+    border-radius: 10px; padding: 7px 11px; line-height: 1.55; }
+  .gc-finish-actions { margin-top: 16px; }
+  .st-gc-note { font-size: 12.5px; color: var(--muted); line-height: 1.6; margin: 10px 0 0; }
+  @media (max-width: 700px) {
+    .gc-batch { grid-template-columns: 1fr; }
+    .gc-screen-bar { justify-content: center; }
+  }
+  body.dark .gc-guide, body.dark .gc-mode-switch, body.dark .gc-b-row, body.dark .gc-sent-block,
+  body.dark .gc-reinforce-list, body.dark .gc-pause-editor { background: var(--bg); border-color: var(--border); }
+  body.dark .gc-mode-btn.on { background: var(--accent-soft); }
+  body.dark .gc-leech, body.dark .gc-deferred { background: var(--note-bg); border-color: var(--border); }
     </style>
 
     <!-- 实测：把下面这行图标字体样式表改成非阻塞加载后，顶栏收纳会开始等第三方字体 ——
@@ -3717,6 +3807,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
         <div class="tb-play" id="tbPlay"></div>
         <button class="tb-btn again" id="tbPrev" onclick="TASK.prev()" title="上一句" aria-label="上一句"><i class="ri-arrow-left-s-line" aria-hidden="true"></i><span class="lbl"> 上一句</span></button>
         <button class="tb-btn again" id="tbAgain" onclick="TASK.again()" title="再来一遍这句（只这一句）" aria-label="再来一遍这句"><i class="ri-loop-left-line" aria-hidden="true"></i> 再来</button>
+        <button class="tb-btn again" id="tbGongci" onclick="TASK.goGongciFromTask()" title="去攻词（验证今天读到的词）" aria-label="去攻词"><i class="ri-target-line" aria-hidden="true"></i> 攻词</button>
         <button class="tb-btn next" id="tbNext" onclick="TASK.next()" title="下一句" aria-label="下一句"><i class="ri-arrow-right-line" aria-hidden="true"></i> 下一句</button>
       </div>
       </div>
@@ -3750,6 +3841,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
       <div class="pexzh" id="pexzh"></div>
       <div class="row">
         <button class="btn" onclick="speakWord()" aria-label="发音"><i class="ri-volume-up-line" aria-hidden="true"></i> 发音</button>
+        <button class="btn" id="popGcAdd" onclick="addCurToGongci()" aria-label="加入攻词">＋ 加入攻词</button>
       </div>
     </div>
 
@@ -4075,12 +4167,24 @@ let listenOn = false;
     function scheduleClampGloss() {
     try { requestAnimationFrame(() => requestAnimationFrame(() => { try { clampGloss(); } catch (e) {} })); } catch (e) {}
     }
+    let _gcWeakStRef = null, _gcWeakSetCache = null;
+    function gcWeakWordSet() {
+    try {
+    const st = (window.TASK && typeof window.TASK.state === 'function') ? window.TASK.state() : null;
+    if (!st || !st.gongci || !window.ShadowPlan || typeof window.ShadowPlan.gongciIsWeak !== 'function') return null;
+    if (st === _gcWeakStRef) return _gcWeakSetCache;
+    const set = {};
+    Object.keys(st.gongci).forEach(function (w) { if (window.ShadowPlan.gongciIsWeak(st, w)) set[w] = 1; });
+    _gcWeakStRef = st; _gcWeakSetCache = set;
+    return set;
+    } catch (e) { return null; }
+    }
     function wrapWords(text) {
     const plain = text.replace(/\[\[([^\]:]+):([^\]]+)\]\]/g, '$2');
     let walk = 0;
     return text.replace(/\[\[([^\]:]+):([^\]]+)\]\]/g, (m, key, disp, off) => {
     const k = key.toLowerCase();
-    const cls = 'w';
+    const cls = gcWeakWordSet() && gcWeakWordSet()[k] ? 'w weak' : 'w';
     // 上下文取这句的裸文本（去掉所有标记），从当前词往后看即可
     const at = plain.toLowerCase().indexOf(disp.toLowerCase(), walk);
     if (at >= 0) walk = at + disp.length;
@@ -6950,6 +7054,20 @@ let listenOn = false;
     speakAside(el.dataset.disp);
     }
     function speakWord() { if (cur) speakAside(curDisp || cur); } // 读文中实际形式（如复数），而非词典原形
+    /* 通读词弹窗「加入攻词」：直接写一条 gongci_add 事件进同一本 events 账本（不另开状态）。 */
+    function addCurToGongci() {
+    if (!cur) return;
+    let ok = false;
+    try {
+      if (window.TASK && typeof window.TASK.gongciPush === 'function') {
+        ok = !!window.TASK.gongciPush('gongci_add', cur, { kind: 'popup' });
+      }
+    } catch (e) { ok = false; }
+    try {
+      if (typeof showAbToast === 'function') showAbToast(ok ? ('已加入攻词：' + (curDisp || cur)) : '加入失败，请稍后再试');
+    } catch (e) {}
+    try { if (ok && pop) closeModal(pop); } catch (e) {}
+    }
 
     /* ============ 偏好持久化 ============ */
     const PREFS_KEY = 'ielts-shadow-prefs';
@@ -8654,7 +8772,9 @@ let listenOn = false;
       const EVENTS_CAP = 20000;
       function isGongciEvent(e) {
         return !!e && (e.type === 'screen_known' || e.type === 'screen_unknown' ||
-          e.type === 'cloze_correct' || e.type === 'cloze_wrong' || e.type === 'gongci_target');
+          e.type === 'screen_undo' || e.type === 'cloze_correct' || e.type === 'cloze_wrong' ||
+          e.type === 'cloze_appeal' || e.type === 'gongci_add' || e.type === 'gongci_target' ||
+          e.type === 'gongci_pause' || e.type === 'gongci_resume');
       }
       function compactEvents(events) {
         const seenContact = Object.create(null), lastDayplan = Object.create(null), lastDaystart = Object.create(null);
@@ -8713,15 +8833,44 @@ let listenOn = false;
       /* 攻词事件出口（2026-12-15）：只往同一本 events[] 里追加事实，派生状态由
          ShadowPlan.replay 现算；不新开 localStorage 账本，云同步沿用 push2Many 的
          上传队列（shadow_events 追加 + event_id 幂等）。 */
-      const GC_ACTIONS = { screen_known: 1, screen_unknown: 1, cloze_correct: 1, cloze_wrong: 1 };
+      const GC_ACTIONS = {
+        screen_known: 1, screen_unknown: 1, screen_undo: 1, cloze_correct: 1, cloze_wrong: 1,
+        cloze_appeal: 1, gongci_add: 1, gongci_target: 1, gongci_pause: 1, gongci_resume: 1,
+      };
+      const GC_NO_WORD = { gongci_target: 1, gongci_pause: 1, gongci_resume: 1 };
       function gongciPush(type, word, extra) {
         if (!GC_ACTIONS[type]) return null;
+        const noW = !!GC_NO_WORD[type];
         const w = String(word || '').trim().toLowerCase();
-        if (!w) return null;
+        if (!noW && !w) return null;
         if (!ROOT2) loadRoot();
-        const ev = Object.assign({ type: type, w: w, ts: Date.now(), day: day2() }, extra || {});
+        const ex = extra || {};
+        const ts = Number.isFinite(ex.ts) ? ex.ts : Date.now();
+        const ev = Object.assign({ type: type, ts: ts, day: ex.day || day2() }, ex, { type: type, ts: ts });
+        if (noW) delete ev.w; else ev.w = w;
         push2(ev);
         return ev;
+      }
+      /* 批量写事件（批量测一测 20 词一次入账）：append/压缩/replay/落盘只做一次，云同步防抖合并。 */
+      function gongciPushMany(list) {
+        if (!Array.isArray(list) || !list.length) return [];
+        if (!ROOT2) loadRoot();
+        const baseTs = Date.now();
+        const day = day2();
+        const out = [];
+        for (let i = 0; i < list.length; i++) {
+          const item = list[i];
+          if (!item || !GC_ACTIONS[item.type]) continue;
+          const noW = !!GC_NO_WORD[item.type];
+          const w = String(item.w || '').trim().toLowerCase();
+          if (!noW && !w) continue;
+          const ts = Number.isFinite(item.ts) ? item.ts : (baseTs + i);
+          const ev = Object.assign({}, item, { type: item.type, ts: ts, day: item.day || day });
+          if (noW) delete ev.w; else ev.w = w;
+          out.push(ev);
+        }
+        if (out.length) push2Many(out);
+        return out;
       }
       function gongciSetTarget(n) {
         if (!ROOT2) loadRoot();
@@ -8920,7 +9069,8 @@ let listenOn = false;
         if (ROOT2 && ROOT2.state && ROOT2.state.v === 2 && Array.isArray(ROOT2.events)) {
           // 迁移老账必须在 recompute2 之前：重放会从零重建 daily，把旧的 daily.repsByArticle 抹掉
           migrateArticleStats();
-          if (ROOT2.state.eventsSeen !== ROOT2.events.length || !ROOT2.state.gongci || !ROOT2.state.gcDaily) {
+          if (ROOT2.state.eventsSeen !== ROOT2.events.length || !ROOT2.state.gongci || !ROOT2.state.gcDaily ||
+              !ROOT2.state.daySentIds || !ROOT2.state.wordSents || !Array.isArray(ROOT2.state.gcPauses) || !ROOT2.state.gcWeekly) {
             recompute2();
             persist2();
           }
@@ -9714,6 +9864,31 @@ let listenOn = false;
       // M3：单词本词详情的「▶ 播放这句」。a = 文章号，gi = 该句的全局句号。
       // 带 article 一并传：今天这一篇若排不出句，enterTaskMode 会用它兜底建批，保证真进任务模式（§6.5）。
       function playSentence(a, gi) { openArticle(a, { article: a, playGlobal: gi }); }
+      /* 攻词卡「看原句」：跳到今日实际读到的那一句（高亮整句 + 目标词橙色闪烁）。 */
+      function gcJump(word, s) {
+        const gi = Number(s);
+        if (!Number.isFinite(gi) || gi < 0 || gi >= SENT_RAW.length) return false;
+        const a = artOfSentGlobal(gi);
+        const w = String(word || '').toLowerCase().replace(/["\\]/g, '\\$&');
+        openArticle(a, { article: a, playGlobal: gi });
+        setTimeout(function () {
+          try {
+            document.querySelectorAll('.gc-jump-target').forEach(function (el) { el.classList.remove('gc-jump-target'); });
+            let el = document.querySelector('#art .sent.playing .w[data-w="' + w + '"]');
+            if (!el) el = document.querySelector('#art .w[data-w="' + w + '"]');
+            if (el) {
+              el.classList.add('gc-jump-target');
+              try { el.scrollIntoView({ block: 'center' }); } catch (e2) {}
+              setTimeout(function () { try { el.classList.remove('gc-jump-target'); } catch (e3) {} }, 4200);
+            }
+          } catch (e) {}
+        }, 180);
+        return true;
+      }
+      function goGongciFromTask() {
+        try { exitTaskMode(); } catch (e) {}
+        try { if (location.hash !== '#/gongci') location.hash = '#/gongci'; else if (window.APP3 && APP3.route) APP3.route(); } catch (e) {}
+      }
       function exitTaskMode() {
         /* 顺序（2026-12-08 重排）：先把「看得见的状态」摘掉，再做停播/收尾这些会碰外部对象的调用。
            旧顺序里 stopSessionClock/CLOUD.stop 任何一处抛错，body.task-mode 就摘不掉 ——
@@ -11857,7 +12032,7 @@ let listenOn = false;
 
       // ---- 公开 API ----
       return {
-        init, togglePanel, openPanel, closePanel, enterTaskMode, exitTaskMode, openArticle, playSentence,
+        init, togglePanel, openPanel, closePanel, enterTaskMode, exitTaskMode, openArticle, playSentence, gcJump, goGongciFromTask,
         isLoggedIn, ensureLogin, taskLoginPrompt,
         listenOpen, listenClose, listenToggle, listenStep, listenSeek,
         listenSentenceStep, listenStop, listenReplay, listenStep,
@@ -11910,7 +12085,9 @@ let listenOn = false;
         get progress() { return prog; },
         recordRep, buildQueue, updateMarkers, updateBtn, paintLighting,
         loadRoot, todayPlan, state: () => ROOT2 && ROOT2.state, events: () => (ROOT2 && ROOT2.events) || [],
-        gongciPush, gongciSetTarget,
+        gongciPush, gongciPushMany, gongciSetTarget,
+        gongciPause: function (days) { return gongciPush('gongci_pause', null, { days: ShadowPlan.clampPauseDays(days) }); },
+        gongciResume: function () { return gongciPush('gongci_resume', null, {}); },
         pendingEvents, cloudPush, cloudPull, cloudSync, retrySync, syncHintText,
         initPlan, resetV2, readDone, relearn, setView, setMinutes,
         /* 学习模式开关的出口（2026-10-09 用户：「应该是个开关组件」）：今日面板与
@@ -12060,6 +12237,8 @@ let listenOn = false;
         get view() { return _view; }
       };
     })();
+    /* 把 TASK 暴露到 window：通读薄弱词橙标 / 词弹窗「加入攻词」/ 攻词卡「看原句」都经 window.TASK 调用。 */
+    try { window.TASK = TASK; } catch (e) {}
 
     initApp(); loadVoices();
 

@@ -253,16 +253,31 @@
     }).join('');
     const gcT = gcTodayInfo();
     const gcDone = gcIsDone(gcT);
-    const gcEntry = `<section class="gc-entry" id="gcEntry" aria-label="攻词模式入口">
+    const gcDen = gcT ? Math.max(0, gcT.totalWords - gcT.skippedCount) : 0;
+    const gcRateTxt = (gcT && gcT.trueRate != null) ? (' · 真认识率 ' + Math.round(gcT.trueRate * 100) + '%') : '';
+    let gcSub = '先刷句，再全量测今天读到的词；不认识的才学、才挖空';
+    let gcBtnTxt = '开始攻词';
+    if (gcT && gcT.paused) {
+      gcSub = `暂停中 · 至 ${gcT.pauseUntilDay}（到期复习整体顺延）`;
+      gcBtnTxt = '查看暂停';
+    } else if (gcDone) {
+      gcSub = (gcT && gcT.totalWords + gcT.reviewDone > 0 ? '今日已收工，明天再来复习' : '先刷句再攻词效果更好');
+      gcBtnTxt = gcT && gcT.totalWords > 0 ? '查看完成页' : '去刷句 / 查看攻词';
+      gcSub += gcRateTxt;
+    } else if (gcT) {
+      gcSub = gcT.sentencesDone === 0 ? '今天还没刷句；先刷句再攻词效果更好' : `今日已读 ${gcT.sentencesDone} 句，全量 ${gcT.totalWords} 词待验证`;
+    }
+    const gcEntry = `<section class="gc-entry" id="gcEntry" aria-label="攻词模式入口"${gcT ? ` data-gc-entry-done="${gcDone ? '1' : '0'}"` : ''}>
       <div class="gc-e-main">
         <div class="gc-e-title"><i class="ri-sword-line" aria-hidden="true"></i>攻词模式</div>
-        <div class="gc-e-sub">${gcDone ? '今日已收工，明天再来复习' : '先测后学，只攻不会的词，打字拼写检验记忆'}</div>
+        <div class="gc-e-sub">${esc(gcSub)}</div>
         <div class="gc-e-nums">
-          <span class="gc-pill" data-gc-home-review>今日复习 ${gcT ? gcT.reviewDone : 0}/${gcT ? gcT.reviewTotal : 0}</span>
-          <span class="gc-pill" data-gc-home-new>新词 ${gcT ? gcT.unknown : 0}/${gcT ? gcT.target : 15}</span>
+          <span class="gc-pill" data-gc-home-review>今日复习 ${gcT ? gcT.reviewDone : 0}/${gcT ? gcT.reviewTotal : 0}${gcT && gcT.reviewDeferred > 0 ? ' · 顺延 ' + gcT.reviewDeferred : ''}</span>
+          <span class="gc-pill" data-gc-home-screen>测一测 ${gcT ? gcT.screenTestedCount : 0}/${gcDen}${gcT && gcT.skippedCount > 0 ? ' · 跳过 ' + gcT.skippedCount : ''}</span>
+          ${gcT && gcT.totalWords > 0 ? `<span class="gc-pill" data-gc-home-total>全量 ${gcT.totalWords} 词</span>` : ''}
         </div>
       </div>
-      <button class="gc-e-go" id="gcOpen" type="button"><i class="ri-sword-line" aria-hidden="true"></i>${gcDone ? '查看今日' : ((gcT && (gcT.unknown > 0 || gcT.reviewDone > 0)) ? '继续攻词' : '开始攻词')}</button>
+      <button class="gc-e-go" id="gcOpen" type="button"><i class="ri-sword-line" aria-hidden="true"></i>${esc(gcBtnTxt)}</button>
     </section>`;
     view.innerHTML = `<h1 class="pg-title">首页</h1><div class="home-banner" id="homeBanner"></div>${gcEntry}<div class="art-grid">${cards}</div>`;
     const gcOpenBtn = document.getElementById('gcOpen');
@@ -286,18 +301,19 @@
   }
   window.APP3 = Object.assign(window.APP3 || {}, { renderHome, articleStat });
 
-  /* ===================== 攻词模式（2026-12-15） =====================
-     与通读完全解耦的独立页面（#/gongci）：
-       复习到期词（若有）→ 测一测（认识/不认识）→ 学一学 → 挖空填词 → 完成页
-     所有事实只往 TASK.gongciPush 追加事件，数字一律走 ShadowPlan.gongciToday 现算，
-     不另开 localStorage 账本，也不在通读流程里弹任何题。
-     默认美式音标（us）+ 美式 TTS（speakAside(..., 'us')）。 */
-  const GC_CHAPTER_ORDER = ['校园与文化', '历史与发明', '社会与规则', '身体与时间', '地球与生命', '衣食住行'];
+  /* ===================== 攻词模式（v3 / v3.1，2026-12-16） =====================
+     定位：刷句/记忆模式的「提取验证层」，不是独立背词工具。
+     - 今日词表 = 今天实际读完句子（contact 事件句号集合）里的全部目标词，去重按原形；
+     - 全量测一测（逐个 / 批量 20 词，可上一步撤销，认识词 10% 随机挖空抽查）；
+     - 不认识的学一学（美式音标/释义/词伙辨析 + 今日全部原句）→ 原句实际词形挖空；
+     - 到期复习 1→2→4→7→15→30 天→保温，每日封顶 30 超量顺延，与今日词重叠只做一次；
+     - 事件全部追加进同一本 events[]，所有数字一律 ShadowPlan.gongciToday / gongciTiers 现算。
+     红线：此页面独立于通读，绝不在通读/刷句过程中弹任何题。 */
   const GC_DAY_BOUNDARY = 4;
   let _gcWordsCache = null;
+  let _gcZhFlatCache = null;
+  let _gcWordSentIndex = null;
 
-  /* 按章节优先级铺开全库词表（去重、只留 VOCAB 里查得到的词，键统一小写）。
-     数据里的章节词表有大小写差异（El Nino / el nino），统一归一化后再查 VOCAB。 */
   function gcWords() {
     if (_gcWordsCache) return _gcWordsCache;
     const vocab = (typeof VOCAB !== 'undefined' && VOCAB) ? VOCAB : {};
@@ -310,13 +326,11 @@
       seen[k] = 1; out.push(k);
     };
     const chapters = (typeof CHAPTERS !== 'undefined' && Array.isArray(CHAPTERS)) ? CHAPTERS : [];
+    const order = ['校园与文化', '历史与发明', '社会与规则', '身体与时间', '地球与生命', '衣食住行'];
     if (chapters.length) {
       const byTitle = {};
       chapters.forEach((c) => { if (c) byTitle[String(c.title || c.name || '')] = c; });
-      GC_CHAPTER_ORDER.forEach((title) => {
-        const c = byTitle[title];
-        if (c && Array.isArray(c.words)) c.words.forEach(push);
-      });
+      order.forEach((title) => { const c = byTitle[title]; if (c && Array.isArray(c.words)) c.words.forEach(push); });
       chapters.forEach((c) => { if (c && Array.isArray(c.words)) c.words.forEach(push); });
     }
     Object.keys(vocab).forEach(push);
@@ -331,15 +345,86 @@
     const p = info && (info.us || info.p);
     return p ? '/' + String(p).replace(/^\//, '').replace(/\/$/, '') + '/' : '';
   }
+  function gcWordsOfSent(s) {
+    try {
+      if (typeof TASK !== 'undefined' && TASK.sentWordsOf) return TASK.sentWordsOf(s) || [];
+    } catch (e) {}
+    const raw = (typeof SENT_RAW !== 'undefined' && SENT_RAW[s]) || '';
+    const out = [];
+    const rx = /\[\[([^\]:]+):/g;
+    let m;
+    while ((m = rx.exec(raw))) out.push(String(m[1]).toLowerCase());
+    return out;
+  }
+  function gcZhFlat() {
+    if (_gcZhFlatCache) return _gcZhFlatCache;
+    const out = [];
+    if (typeof SECTIONS !== 'undefined' && Array.isArray(SECTIONS)) {
+      SECTIONS.forEach((sec) => {
+        const paras = (sec && sec.paragraphs) || [];
+        const zh = (sec && sec.sentZh) || [];
+        for (let pi = 0; pi < paras.length; pi++) {
+          for (let ti = 0; ti < paras[pi].length; ti++) out.push((zh[pi] && zh[pi][ti]) || '');
+        }
+      });
+    }
+    _gcZhFlatCache = out;
+    return out;
+  }
+  function gcZhOfSent(s) {
+    const arr = gcZhFlat();
+    return (s >= 0 && s < arr.length) ? arr[s] : '';
+  }
+  function gcWordSentIndexMap() {
+    if (_gcWordSentIndex) return _gcWordSentIndex;
+    const map = {};
+    if (typeof SENT_RAW !== 'undefined' && Array.isArray(SENT_RAW)) {
+      for (let s = 0; s < SENT_RAW.length; s++) {
+        const raw = SENT_RAW[s] || '';
+        const rx = /\[\[([^\]:]+):/g;
+        let m;
+        while ((m = rx.exec(raw))) {
+          const w = String(m[1]).trim().toLowerCase();
+          if (!map[w]) map[w] = [];
+          if (map[w].indexOf(s) < 0) map[w].push(s);
+        }
+      }
+    }
+    _gcWordSentIndex = map;
+    return map;
+  }
+  function gcTodaySentencesFor(w, today) {
+    const key = String(w || '').toLowerCase();
+    const out = [];
+    try {
+      const st = (typeof TASK !== 'undefined' && TASK.state) ? TASK.state() : null;
+      const map = (st && st.daySentIds && today && st.daySentIds[today.day]) || {};
+      const ids = Object.keys(map).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+      for (const s of ids) {
+        if (gcWordsOfSent(s).indexOf(key) >= 0) {
+          const raw = (typeof SENT_RAW !== 'undefined' && SENT_RAW[s]) || '';
+          out.push({ s: s, raw: raw, clean: window.ShadowPlan.gongciCleanSentence(raw), zh: gcZhOfSent(s) });
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
+  function gcFindAnySentenceFor(w) {
+    const arr = gcWordSentIndexMap()[String(w || '').toLowerCase()];
+    return (arr && arr.length) ? arr[0] : null;
+  }
   function gcTodayInfo() {
     try {
-      const st = (typeof TASK !== 'undefined' && TASK.state) ? (TASK.state() || window.ShadowPlan.emptyState()) : window.ShadowPlan.emptyState();
-      return window.ShadowPlan.gongciToday(st, { now: Date.now(), boundaryHour: GC_DAY_BOUNDARY, words: gcWords() });
+      const SP = window.ShadowPlan;
+      if (!SP || typeof SP.gongciToday !== 'function') return null;
+      const st = (typeof TASK !== 'undefined' && TASK.state) ? (TASK.state() || SP.emptyState()) : SP.emptyState();
+      return SP.gongciToday(st, { now: Date.now(), boundaryHour: GC_DAY_BOUNDARY,
+        wordsOf: gcWordsOfSent, allWords: gcWords() });
     } catch (e) { return null; }
   }
   function gcIsDone(t) {
-    if (!t) return false;
-    return t.reviewDue === 0 && t.learn.length === 0 && (t.unknown >= t.target || t.screen.length === 0);
+    if (!t || t.paused) return false;
+    return t.reviewDue === 0 && t.screenPending.length === 0 && t.learnQueue.length === 0;
   }
   function gcFmtDate(ts) {
     if (!ts) return '—';
@@ -356,15 +441,36 @@
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
       .replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
+  function gcGuideDismissed() {
+    try { return localStorage.getItem('ielts.gc.guide.v3') === '1'; } catch (e) { return false; }
+  }
+  function gcGuideHtml() {
+    if (gcGuideDismissed()) return '';
+    return `<section class="gc-guide" aria-label="攻词怎么用">
+      <ol>
+        <li>先刷句，再来攻今天读过的词；没刷句时测的是昨天/到期词。</li>
+        <li>测一测只点认识 / 不认识，不认识的才学一学、才挖空。</li>
+        <li>答对隔 1 / 2 / 4 / 7 / 15 / 30 天复习，答错 1 天后再来。</li>
+      </ol>
+      <button type="button" class="gc-ghost" data-gc-guide-close>知道了</button>
+    </section>`;
+  }
 
   function gcFreshSession() {
     return {
-      phase: 'auto',            // auto | review | learn | cloze | finish
-      studyBatch: null, studyIdx: 0,
-      clozeList: null, clozePos: 0, retestMode: false, missed: [],
+      phase: 'auto', // auto | review | screen | spot | learn | cloze | weekly | finish
+      workWord: '', currentWord: '', // spotWord etc
       input: '', feedback: null, closeHint: false,
-      currentWord: '',
-      lastReviewWord: '',
+      screenMode: '', screenSource: 'today',
+      screenStack: [],
+      screenCurrent: '',
+      spotQueue: [], spotWord: '', spotFrom: '', spotSource: '',
+      batchPage: 0, batchUnknown: {},
+      historyWords: null, historyStats: null, historyResult: null,
+      studyBatch: null, studyIdx: 0, learnSentIdx: 0,
+      clozeList: null, clozePos: 0,
+      weeklyList: null, weeklyPos: 0, weeklyCorrect: 0, weeklyResult: null,
+      pauseOpen: false, pauseDays: 5,
     };
   }
   let _gc = gcFreshSession();
@@ -373,19 +479,10 @@
     const view = document.getElementById('appView');
     if (view) renderGongci(view);
   }
-  function gcStartCloze(list) {
-    _gc.phase = 'cloze';
-    _gc.studyBatch = null; _gc.studyIdx = 0;
-    _gc.clozeList = (list || []).slice();
-    _gc.clozePos = 0; _gc.retestMode = false; _gc.missed = [];
-    _gc.input = ''; _gc.feedback = null; _gc.closeHint = false;
-  }
-
   function gcBlankHtml(text) {
     return String(text || '').split('______')
       .map((x) => esc(x)).join('<span class="gc-blank" aria-label="空格">______</span>');
   }
-
   function gcNoteHtml(info) {
     let html = '';
     if (info && info.note) {
@@ -406,145 +503,426 @@
     }
     return html;
   }
+  function gcVoiceBtn(extra) {
+    return `<button type="button" class="gc-speak" data-gc-speak="${extra || 'word'}" aria-label="朗读发音"><i class="ri-volume-up-line" aria-hidden="true"></i></button>`;
+  }
 
   function gcHeaderHtml(today) {
-    const SP = window.ShadowPlan;
-    const target = today ? today.target : SP.GC_TARGET_DEFAULT;
-    const unknown = today ? today.unknown : 0;
-    const canMinus = target > SP.GC_TARGET_MIN && (target - 5) >= Math.max(SP.GC_TARGET_MIN, unknown);
-    const canPlus = target < SP.GC_TARGET_MAX;
+    const reviewTxt = today.paused
+      ? `暂停中 · 至 ${today.pauseUntilDay}`
+      : `今日复习 ${today.reviewDone}/${today.reviewTotal}` + (today.reviewDeferred > 0 ? ` · 顺延 ${today.reviewDeferred}` : '');
+    /* 分母 = 今日全量 − 跳过：包含正在复习轮里接手的重叠词，完成后自然变成已测。 */
+    const testedDen = Math.max(0, today.totalWords - today.skippedCount);
+    const screenTxt = `测一测 ${today.screenTestedCount}/${testedDen}` + (today.skippedCount > 0 ? ` · 跳过 ${today.skippedCount}` : '');
+    const pauseEditor = _gc.pauseOpen && !today.paused ? `<div class="gc-pause-editor" data-gc-pause-editor>
+        <span>暂停天数</span>
+        <button type="button" class="gc-tbtn" data-gc-pause-delta="-1" aria-label="减少暂停天数">−</button>
+        <b data-gc-pause-days>${_gc.pauseDays}</b>
+        <button type="button" class="gc-tbtn" data-gc-pause-delta="1" aria-label="增加暂停天数">＋</button>
+        <button type="button" class="gc-primary" data-gc-pause-confirm>确认暂停 ${_gc.pauseDays} 天</button>
+        <button type="button" class="gc-ghost" data-gc-pause-cancel>取消</button>
+      </div>` : '';
     return `<div class="gc-topline">
       <h1 class="pg-title">攻词</h1>
       <div class="gc-progress" data-gc-progress>
-        <span class="gc-pill" data-gc-stat="review">今日复习 ${today ? today.reviewDone : 0}/${today ? today.reviewTotal : 0}</span>
-        <span class="gc-pill" data-gc-stat="new">新词 ${unknown}/${target}</span>
+        <span class="gc-pill" data-gc-stat="review">${esc(reviewTxt)}</span>
+        <span class="gc-pill" data-gc-stat="screen">${esc(screenTxt)}</span>
       </div>
     </div>
-    <div class="gc-target-row">
-      <span>今日新词目标</span>
-      <button type="button" class="gc-tbtn" data-gc-target="-5" aria-label="新词目标减 5"${canMinus ? '' : ' disabled'}>−</button>
-      <b data-gc-target-val>${target}</b>
-      <button type="button" class="gc-tbtn" data-gc-target="5" aria-label="新词目标加 5"${canPlus ? '' : ' disabled'}>＋</button>
-    </div>`;
+    <div class="gc-subline">
+      <span data-gc-stat="today">今日读完 ${today.sentencesDone} 句 · 全量 ${today.totalWords} 词</span>
+      <span class="gc-subline-act">
+        ${today.paused ? '' : '<button type="button" class="gc-linkbtn" data-gc-pause-open><i class="ri-pause-circle-line" aria-hidden="true"></i> 暂停</button>'}
+      </span>
+    </div>
+    ${(!today.paused && today.sentencesDone === 0 && today.totalWords === 0) ? '<p class="gc-hint-soft">先刷句再攻词效果更好；当前展示的是昨天 / 到期词，不会阻拦你。</p>' : ''}
+    ${pauseEditor}`;
   }
 
-  function gcVoiceBtn() {
-    return `<button type="button" class="gc-speak" data-gc-speak="word" aria-label="朗读发音"><i class="ri-volume-up-line" aria-hidden="true"></i></button>`;
-  }
-
-  function gcFeedbackHtml(fb, today, phase) {
-    const info = gcInfo(fb.word);
-    const phon = gcUsPhon(info);
-    let nextLabel = '继续';
-    if (phase === 'cloze') {
-      if (_gc.clozePos + 1 < (_gc.clozeList ? _gc.clozeList.length : 0)) nextLabel = '下一题';
-      else if (!_gc.retestMode && _gc.missed.length > 0) nextLabel = '再练错词';
-      else nextLabel = '完成';
-    } else if (phase === 'review') {
-      nextLabel = (today && today.reviewDue > 0) ? '下一题' : '继续';
-    }
-    return `<div class="gc-feedback ${fb.ok ? 'ok' : 'bad'}" data-gc-feedback="${fb.ok ? 'ok' : 'bad'}">
-      <div class="gc-fb-title">${fb.ok ? '答对了' : '正确答案'}</div>
-      <div class="gc-fb-word">${esc(fb.word)}</div>
-      <div class="gc-phon"><span class="gc-ipa">${esc(phon)}</span>${gcVoiceBtn()}</div>
-      ${fb.ok ? '' : `<div class="gc-def">${esc(info.m || '')}</div><div class="gc-fb-note">已记下，1 天后再复习</div>`}
-      <div class="gc-actions"><button type="button" class="gc-primary" data-gc-next>${nextLabel}</button></div>
-    </div>`;
-  }
-
-  function gcScreenHtml(today) {
-    const w = _gc.currentWord || today.screen[0];
-    const info = gcInfo(w);
-    const phon = gcUsPhon(info);
-    return `<section class="gc-card gc-center" data-gc-card="screen">
-      <span class="gc-step-tag">测一测</span>
-      <div class="gc-word">${esc(w)}</div>
-      <div class="gc-phon"><span class="gc-ipa">${esc(phon)}</span>${gcVoiceBtn()}</div>
-      <div class="gc-choices">
-        <button type="button" class="gc-choice gc-no" data-gc-screen="unknown"><i class="ri-close-line" aria-hidden="true"></i>不认识 <kbd>←</kbd></button>
-        <button type="button" class="gc-choice gc-yes" data-gc-screen="known"><i class="ri-check-line" aria-hidden="true"></i>认识 <kbd>→</kbd></button>
+  function gcPausedHtml(today) {
+    return `<section class="gc-card gc-center gc-paused" data-gc-card="paused">
+      <span class="gc-step-tag">攻词暂停中</span>
+      <h2 class="gc-finish-title">已暂停至 ${esc(gcFmtDate(today.pauseUntil))}</h2>
+      <p class="gc-finish-sub">还剩 ${today.pauseLeftDays} 天恢复 · 到期复习整体顺延，不产生复习债。</p>
+      <div class="gc-actions">
+        <button type="button" class="gc-primary" data-gc-resume>提前恢复</button>
+        <button type="button" class="gc-ghost" data-gc-home>回首页</button>
       </div>
     </section>`;
   }
 
-  function gcLearnHtml() {
-    const w = _gc.studyBatch[_gc.studyIdx];
+  function gcScreenPending(today) {
+    if (_gc.screenSource === 'history') return (_gc.historyWords || []).slice();
+    return today ? today.screenPending.slice() : [];
+  }
+  function gcScreenBarHtml(today, pending) {
+    const mode = _gc.screenMode || (pending.length > 100 ? 'batch' : 'one');
+    const isHistory = _gc.screenSource === 'history';
+    const hist = _gc.historyStats;
+    const histTxt = isHistory && hist ? `历史批次 ${(hist.known + hist.unknown)}/${hist.total}` : '';
+    const added = !isHistory && today.screenAdded > 0 ? `<span class="gc-added" data-gc-added>新增 ${today.screenAdded} 词</span>` : '';
+    const undoDisabled = (!_gc.screenStack || !_gc.screenStack.length) ? ' disabled' : '';
+    const mins = Math.max(1, Math.ceil(pending.length * 2 / 60));
+    return `<div class="gc-screen-bar">
+      <span class="gc-step-tag">测一测${isHistory ? ' · 历史未验证' : ''}</span>
+      <div class="gc-mode-switch" role="group" aria-label="测一测模式">
+        <button type="button" class="gc-mode-btn${mode === 'one' ? ' on' : ''}" data-gc-mode="one" aria-pressed="${mode === 'one'}">逐个</button>
+        <button type="button" class="gc-mode-btn${mode === 'batch' ? ' on' : ''}" data-gc-mode="batch" aria-pressed="${mode === 'batch'}">批量 20</button>
+      </div>
+      ${mode === 'one' ? `<button type="button" class="gc-ghost gc-undo" data-gc-undo${undoDisabled}>撤销上一步</button>` : ''}
+    </div>
+    <div class="gc-screen-meta">
+      <span data-gc-pending-count>待测 ${pending.length} 词</span>
+      <span>约 ${mins} 分钟</span>
+      ${today.skippedCount > 0 ? `<span>跳过 ${today.skippedCount}</span>` : ''}
+      ${histTxt ? `<span>${esc(histTxt)}</span>` : ''}
+      ${added}
+    </div>
+    ${pending.length > 100 && mode === 'one' ? '<p class="gc-hint-soft">超过 100 词，推荐切到「批量 20」，一次勾不认识的一键入账。</p>' : ''}`;
+  }
+
+  function gcScreenOneHtml(today, pending) {
+    const w = _gc.screenCurrent && pending.indexOf(_gc.screenCurrent) >= 0 ? _gc.screenCurrent : pending[0];
+    _gc.screenCurrent = w;
+    _gc.currentWord = w;
     const info = gcInfo(w);
     const phon = gcUsPhon(info);
+    return `<section class="gc-card gc-center" data-gc-card="screen" data-gc-screen-mode="one">
+      ${gcScreenBarHtml(today, pending)}
+      <div class="gc-word">${esc(w)}</div>
+      <div class="gc-phon"><span class="gc-ipa">${esc(phon)}</span>${gcVoiceBtn()}</div>
+      <div class="gc-choices">
+        <button type="button" class="gc-choice gc-no" data-gc-screen="unknown"><i class="ri-close-line" aria-hidden="true"></i>不认识 <kbd>← 键</kbd></button>
+        <button type="button" class="gc-choice gc-yes" data-gc-screen="known"><i class="ri-check-line" aria-hidden="true"></i>认识 <kbd>→ 键</kbd></button>
+      </div>
+      <p class="gc-hint-soft">认识也随机抽 10% 当场挖空；点「不认识」的才进入学一学。</p>
+    </section>`;
+  }
+
+  function gcScreenBatchHtml(today, pending) {
+    const pageSize = 20;
+    const totalPages = Math.max(1, Math.ceil(pending.length / pageSize));
+    let page = Math.max(0, Math.min(_gc.batchPage || 0, totalPages - 1));
+    _gc.batchPage = page;
+    const rowsWords = pending.slice(page * pageSize, page * pageSize + pageSize);
+    const rows = rowsWords.map((w) => {
+      const info = gcInfo(w);
+      const checked = !!_gc.batchUnknown[w];
+      return `<label class="gc-b-row${checked ? ' is-unknown' : ''}" data-gc-batch-row="${esc(w)}">
+        <span class="gc-b-main"><b class="gc-b-word">${esc(w)}</b><span class="gc-b-phon">${esc(gcUsPhon(info))}</span></span>
+        <span class="gc-b-mark"><input type="checkbox" class="gc-b-check" data-gc-batch-unknown="${esc(w)}"${checked ? ' checked' : ''} aria-label="标记不认识：${esc(w)}"><span>不认识</span></span>
+      </label>`;
+    }).join('');
+    return `<section class="gc-card" data-gc-card="screen" data-gc-screen-mode="batch">
+      ${gcScreenBarHtml(today, pending)}
+      <p class="gc-hint-soft">默认都算「认识」，只勾选不认识的；一页 ${rowsWords.length} 词，一次提交入账。</p>
+      <div class="gc-batch" role="group" aria-label="批量测一测词表">${rows}</div>
+      <div class="gc-batch-nav">
+        <button type="button" class="gc-ghost" data-gc-batch-prev${page <= 0 ? ' disabled' : ''}>上一页</button>
+        <span data-gc-batch-page>第 ${page + 1}/${totalPages} 页</span>
+        <button type="button" class="gc-ghost" data-gc-batch-next${page >= totalPages - 1 ? ' disabled' : ''}>下一页</button>
+      </div>
+      <div class="gc-actions">
+        <button type="button" class="gc-primary" data-gc-batch-submit>提交本页（${rowsWords.length} 词）</button>
+      </div>
+    </section>`;
+  }
+
+  function gcLearnSentencesHtml(w, today, info, g) {
+    const list = gcTodaySentencesFor(w, today);
+    if (list.length) {
+      if (g && g.leech && list.length > 1) {
+        return `<div class="gc-reinforce-list"><div class="gc-reinforce-title">强化卡 · 今日原句 ${list.length} 句</div>${
+          list.map((it) => `<div class="gc-sent-item"><button type="button" class="gc-ex gc-sent-text" data-gc-speak="sent" data-gc-sent-id="${it.s}">${esc(it.clean)}</button>
+            <button type="button" class="gc-speak" data-gc-speak="sent" data-gc-sent-id="${it.s}" aria-label="朗读原句"><i class="ri-volume-up-line" aria-hidden="true"></i></button>
+            ${it.zh ? `<div class="gc-exzh">${esc(it.zh)}</div>` : ''}
+            <button type="button" class="gc-ghost gc-jump-btn" data-gc-jump="${it.s}" data-gc-jump-word="${esc(w)}">看原句</button></div>`).join('')
+        }</div>`;
+      }
+      let idx = Math.max(0, Math.min(_gc.learnSentIdx || 0, list.length - 1));
+      _gc.learnSentIdx = idx;
+      const it = list[idx];
+      return `<div class="gc-sent-block">
+        <div class="gc-sent-head"><span>今日原句 ${idx + 1}/${list.length}</span>
+          ${list.length > 1 ? `<span class="gc-sent-nav"><button type="button" class="gc-ghost" data-gc-sent-prev aria-label="上一句原句">◀</button><button type="button" class="gc-ghost" data-gc-sent-next aria-label="下一句原句">▶</button></span>` : ''}
+        </div>
+        <div class="gc-ex-wrap"><button type="button" class="gc-ex gc-sent-text" data-gc-speak="sent" data-gc-sent-id="${it.s}">${esc(it.clean)}</button>
+          <button type="button" class="gc-speak" data-gc-speak="sent" data-gc-sent-id="${it.s}" aria-label="朗读原句"><i class="ri-volume-up-line" aria-hidden="true"></i></button></div>
+        ${it.zh ? `<div class="gc-exzh">${esc(it.zh)}</div>` : ''}
+        <button type="button" class="gc-ghost gc-jump-btn" data-gc-jump="${it.s}" data-gc-jump-word="${esc(w)}">看原句</button>
+      </div>`;
+    }
+    if (info && info.ex) {
+      return `<div class="gc-ex-wrap"><button type="button" class="gc-ex" data-gc-speak="ex">${esc(info.ex)}</button>
+        <button type="button" class="gc-speak" data-gc-speak="ex" aria-label="朗读例句"><i class="ri-volume-up-line" aria-hidden="true"></i></button></div>
+      ${info.exZh ? `<div class="gc-exzh">${esc(info.exZh)}</div>` : ''}`;
+    }
+    return '';
+  }
+
+  function gcLearnHtml(today) {
+    const w = _gc.studyBatch[_gc.studyIdx];
+    _gc.currentWord = w;
+    const info = gcInfo(w);
+    const phon = gcUsPhon(info);
+    const st = (typeof TASK !== 'undefined' && TASK.state) ? TASK.state() : null;
+    const g = st ? window.ShadowPlan.gongciState(st, w) : null;
     const isLast = _gc.studyIdx >= _gc.studyBatch.length - 1;
     return `<section class="gc-card gc-center" data-gc-card="learn">
       <span class="gc-step-tag">学一学</span>
       <button type="button" class="gc-word-btn gc-word" data-gc-speak="word">${esc(w)}</button>
       <div class="gc-phon"><span class="gc-ipa">${esc(phon)}</span>${gcVoiceBtn()}</div>
       ${info.m ? `<div class="gc-def">${esc(info.m)}</div>` : ''}
-      ${info.ex ? `<div class="gc-ex-wrap"><button type="button" class="gc-ex" data-gc-speak="ex">${esc(info.ex)}</button>
-        <button type="button" class="gc-speak" data-gc-speak="ex" aria-label="朗读例句"><i class="ri-volume-up-line" aria-hidden="true"></i></button></div>` : ''}
-      ${info.exZh ? `<div class="gc-exzh">${esc(info.exZh)}</div>` : ''}
+      ${g && g.leech ? '<div class="gc-leech">连错 3 次 · 强化卡：2 天后再复习，先看词伙 / 辨析 / 原句多例。</div>' : ''}
+      ${gcLearnSentencesHtml(w, today, info, g)}
       ${gcNoteHtml(info)}
       <div class="gc-actions"><button type="button" class="gc-primary" data-gc-learn-next>${isLast ? '开始挖空' : '下一个'}</button></div>
     </section>`;
   }
 
-  function gcClozeHtml(phase, today, word) {
+  function gcQuestionFor(word, today) {
     const info = gcInfo(word);
-    const stem = window.ShadowPlan.gongciCloze(word, info);
-    let q;
-    if (stem.mode === 'cloze') {
-      q = `<p class="gc-cloze-sent">${gcBlankHtml(stem.text)}</p>
-        ${info.exZh ? `<p class="gc-cloze-zh">${esc(info.exZh)}</p>` : ''}`;
-    } else {
-      q = `<p class="gc-cloze-meaning">${esc(stem.text)}</p><p class="gc-cloze-zh">中文释义 → 输入英文</p>`;
+    const arr = gcTodaySentencesFor(word, today);
+    let s = arr.length ? arr[0].s : gcFindAnySentenceFor(word);
+    if (s != null) {
+      const raw = (typeof SENT_RAW !== 'undefined' && SENT_RAW[s]) || '';
+      const q = window.ShadowPlan.gongciClozeSentence(word, raw, gcZhOfSent(s));
+      if (q) {
+        return Object.assign({}, q, {
+          sentenceId: s, source: q.source || window.ShadowPlan.gongciCleanSentence(raw),
+          zh: q.zh || gcZhOfSent(s), form: q.form || word, forms: q.forms || [q.form || word],
+        });
+      }
     }
+    const vq = window.ShadowPlan.gongciCloze(word, info);
+    const matched = vq.mode === 'cloze' && vq.matched ? vq.matched : word;
+    return {
+      mode: vq.mode, text: vq.text, source: vq.source || info.ex || '',
+      form: matched, forms: [matched], zh: info.exZh || '', sentenceId: null,
+    };
+  }
+
+  function gcCurrentClozeWord() {
+    if (_gc.feedback && _gc.feedback.word) return _gc.feedback.word;
+    const phase = _gc.phase;
+    if (phase === 'review') return _gc.workWord || '';
+    if (phase === 'cloze') return (_gc.clozeList && _gc.clozeList[_gc.clozePos]) || '';
+    if (phase === 'weekly') return (_gc.weeklyList && _gc.weeklyList[_gc.weeklyPos]) || '';
+    if (phase === 'spot') return _gc.spotWord || '';
+    return _gc.currentWord || '';
+  }
+
+  function gcFeedbackHtml(fb, today, phase) {
+    const info = gcInfo(fb.word);
+    const phon = gcUsPhon(info);
+    const q = fb.question || {};
+    let nextLabel = '继续';
+    if (phase === 'review') nextLabel = (today && today.reviewDue > 0) ? '下一题' : '继续';
+    else if (phase === 'cloze') nextLabel = (_gc.clozePos + 1 < (_gc.clozeList ? _gc.clozeList.length : 0)) ? '下一题' : '完成';
+    else if (phase === 'weekly') nextLabel = (_gc.weeklyPos + 1 < (_gc.weeklyList ? _gc.weeklyList.length : 0)) ? '下一题' : '完成';
+    else if (phase === 'spot') nextLabel = (_gc.spotQueue && _gc.spotQueue.length > 1) ? '继续抽查' : '继续测一测';
+    let title = fb.ok ? '答对了' : '正确答案';
+    if (phase === 'spot') title = fb.ok ? '抽查通过' : '抽查没通过 · 已记为不认识';
+    let extra = '';
+    if (!fb.ok) {
+      extra += `<div class="gc-def">${esc(info.m || '')}</div>`;
+      if (q.form && String(q.form).toLowerCase() !== String(fb.word).toLowerCase()) {
+        extra += `<div class="gc-fb-note">原句形式：${esc(q.form)}</div>`;
+      }
+      const noteTxt = phase === 'weekly'
+        ? '周留存复测只作度量，不影响复习间隔'
+        : (phase === 'spot' ? '已记为不认识，稍后进入学一学 / 挖空' : '已记下，1 天后再复习');
+      extra += `<div class="gc-fb-note">${noteTxt}</div>`;
+      if (fb.leech && phase !== 'weekly') {
+        extra += `<div class="gc-leech">连错 3 次 · 强化卡：已降频为 2 天后再复习，先看词伙 / 辨析 / 原句。</div>${gcNoteHtml(info)}`;
+      }
+      if (q.source) {
+        extra += `<div class="gc-fb-sent"><button type="button" class="gc-ex" data-gc-speak="sentence">${esc(q.source)}</button></div>`;
+      }
+    } else if (phase === 'spot') {
+      extra += '<div class="gc-fb-note">抽查通过，计入「已验证认识」。</div>';
+    } else if (phase === 'weekly') {
+      extra += '<div class="gc-fb-note">周留存复测只作度量，不影响复习间隔。</div>';
+    }
+    const jumpBtn = q.sentenceId != null ? `<button type="button" class="gc-ghost" data-gc-jump="${q.sentenceId}" data-gc-jump-word="${esc(fb.word)}">看原句</button>` : '';
+    const appealBtn = (!fb.ok && phase !== 'weekly' && phase !== 'spot')
+      ? '<button type="button" class="gc-ghost" data-gc-appeal title="手滑拼错了？记为认识，但不推进间隔">我其实会</button>' : '';
+    return `<div class="gc-feedback ${fb.ok ? 'ok' : 'bad'}" data-gc-feedback="${fb.ok ? 'ok' : 'bad'}">
+      <div class="gc-fb-title">${title}</div>
+      <div class="gc-fb-word">${esc(fb.word)}</div>
+      <div class="gc-phon"><span class="gc-ipa">${esc(phon)}</span>${gcVoiceBtn()}</div>
+      ${extra}
+      <div class="gc-actions">${appealBtn}${jumpBtn}<button type="button" class="gc-primary" data-gc-next>${nextLabel}</button></div>
+    </div>`;
+  }
+
+  function gcClozeCardHtml(phase, today, word) {
+    const q = (_gc.feedback && _gc.feedback.question) || gcQuestionFor(word, today);
+    let tag = '挖空填词';
+    if (phase === 'review') tag = '复习到期词';
+    else if (phase === 'weekly') tag = '周留存复测';
+    else if (phase === 'spot') tag = '抽查 · 10%';
     let body;
     if (_gc.feedback) {
       body = gcFeedbackHtml(_gc.feedback, today, phase);
     } else {
-      body = `<form id="gcForm" class="gc-form" autocomplete="off">
-        <input id="gcInput" class="gc-input" type="text" name="answer" value="${gcAttr(_gc.input)}"
-          placeholder="输入英文" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="输入英文答案">
-        <button class="gc-primary" type="submit">提交</button>
-        <p id="gcCloseHint" class="gc-hint"${_gc.closeHint ? '' : ' hidden'}>拼写差一点，再试一次</p>
-      </form>`;
+      let qHtml = '';
+      if (q.mode === 'cloze') {
+        qHtml = `<p class="gc-cloze-sent">${gcBlankHtml(q.text)}</p>${q.zh ? `<p class="gc-cloze-zh">${esc(q.zh)}</p>` : ''}`;
+      } else {
+        qHtml = `<p class="gc-cloze-meaning">${esc(q.text)}</p><p class="gc-cloze-zh">中文释义 → 输入英文</p>`;
+      }
+      body = `${phase === 'spot' ? '<p class="gc-hint-soft">抽查：点认识也要拼一下，答错会记为不认识。</p>' : ''}${qHtml}
+        <form id="gcForm" class="gc-form" autocomplete="off">
+          <input id="gcInput" class="gc-input" type="text" name="answer" value="${gcAttr(_gc.input || '')}"
+            placeholder="输入英文" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="输入英文答案">
+          <button class="gc-primary" type="submit">提交</button>
+          <p id="gcCloseHint" class="gc-hint"${_gc.closeHint ? '' : ' hidden'}>拼写差一点，再试一次</p>
+        </form>`;
     }
     return `<section class="gc-card" data-gc-card="${phase}">
-      <span class="gc-step-tag">${phase === 'review' ? '复习到期词' : (_gc.retestMode ? '再练一次' : '挖空填词')}</span>
-      ${q}
+      <span class="gc-step-tag">${tag}</span>
       ${body}
     </section>`;
   }
 
   function gcFinishHtml(today) {
+    const rateTxt = today.trueRate == null ? '—' : Math.round(today.trueRate * 100) + '%';
+    const skipBreak = `已认识 ${today.skippedKnown.length} · 保温中 ${today.skippedBaowen.length} · 到期顺延 ${today.skippedDeferred.length}`;
+    const nextTxt = today.dueTomorrow > 0 ? ('明天（' + today.dueTomorrow + ' 个）') : gcFmtDate(today.nextDue);
+    let weeklyHtml = '';
+    let weeklyList = [];
+    try {
+      const st = (typeof TASK !== 'undefined' && TASK.state) ? TASK.state() : null;
+      if (st && window.ShadowPlan && window.ShadowPlan.gongciWeekly) {
+        weeklyList = window.ShadowPlan.gongciWeekly(st, { now: Date.now(), boundaryHour: GC_DAY_BOUNDARY });
+      }
+    } catch (e) {}
+    if (_gc.weeklyResult) {
+      weeklyHtml += `<div class="gc-weekly-result">本周周测：答对 ${_gc.weeklyResult.correct}/${_gc.weeklyResult.total}（只作留存度量，不影响复习间隔）</div>`;
+    }
+    if (weeklyList.length) {
+      weeklyHtml += `<button type="button" class="gc-ghost" data-gc-weekly>周留存复测（${weeklyList.length} 词）</button>`;
+    }
+    let histHtml = '';
+    if (_gc.historyResult) {
+      histHtml += `<div class="gc-history-result">上一批历史词：测 ${_gc.historyResult.total} · 认识 ${_gc.historyResult.known}</div>`;
+    }
+    if (today.historyUnverifiedCount > 0) {
+      histHtml += `<button type="button" class="gc-ghost" data-gc-history>测历史未验证词（每批 20 · 还有 ${today.historyUnverifiedCount} 个）</button>`;
+    }
+    const deferred = [
+      today.reviewDeferred > 0 ? `<div class="gc-deferred">还有 ${today.reviewDeferred} 个到期词顺延到明天（每日复习封顶 30）。</div>` : '',
+      today.learnDeferred > 0 ? `<div class="gc-deferred">还有 ${today.learnDeferred} 个不认识顺延到明天（今日学 / 挖上限 40）。</div>` : '',
+    ].join('');
     return `<section class="gc-card gc-center gc-finish" data-gc-card="finish">
       <div class="gc-finish-badge" aria-hidden="true"><i class="ri-check-double-line"></i></div>
       <h2 class="gc-finish-title">今天完成了</h2>
-      <p class="gc-finish-sub">今天到此为止，明天再来复习。</p>
+      <p class="gc-finish-sub">今天到此为止，不无限追加新词；明天再来复习。</p>
       <div class="gc-summary">
-        <div class="gc-sum-item"><b data-gc-sum="screened">${today.screened}</b><span>今日测了</span></div>
-        <div class="gc-sum-item"><b data-gc-sum="known">${today.known}</b><span>认识</span></div>
-        <div class="gc-sum-item"><b data-gc-sum="unknown">${today.unknown}</b><span>新攻</span></div>
+        <div class="gc-sum-item"><b data-gc-sum="sentences">${today.sentencesDone}</b><span>今日刷句</span></div>
+        <div class="gc-sum-item"><b data-gc-sum="total">${today.totalWords}</b><span>全量测词</span></div>
+        <div class="gc-sum-item"><b data-gc-sum="tested">${today.screenTestedCount}</b><span>实测</span></div>
+        <div class="gc-sum-item"><b data-gc-sum="skipped">${today.skippedCount}</b><span>跳过</span></div>
+        <div class="gc-sum-item"><b data-gc-sum="rate">${rateTxt}</b><span>真认识率</span></div>
+        <div class="gc-sum-item"><b data-gc-sum="known">${today.screenKnownCount}</b><span>认识</span></div>
+        <div class="gc-sum-item"><b data-gc-sum="unknown">${today.screenUnknownCount}</b><span>新攻</span></div>
         <div class="gc-sum-item"><b data-gc-sum="correct">${today.correct}</b><span>填对</span></div>
+        <div class="gc-sum-item"><b data-gc-sum="due-tomorrow">${today.dueTomorrow}</b><span>明日到期</span></div>
       </div>
-      <div class="gc-nextdue">下次复习：<b data-gc-nextdue>${esc(gcFmtDate(today.nextDue))}</b></div>
+      <div class="gc-finish-breakdown" data-gc-breakdown>
+        全量 ${today.totalWords} = 实测 ${today.screenTestedCount} + 跳过 ${today.skippedCount}（${skipBreak}）
+        · 真认识率分母只算实测 ${today.screenTestedCount} 词
+      </div>
+      ${deferred}
+      <div class="gc-nextdue">下次复习：<b data-gc-nextdue>${esc(nextTxt)}</b></div>
+      ${weeklyHtml || histHtml ? `<div class="gc-extra-actions">${weeklyHtml}${histHtml}</div>` : ''}
       <div class="gc-actions gc-finish-actions">
         <button type="button" class="gc-primary" data-gc-home>回首页</button>
+        <button type="button" class="gc-ghost" data-gc-brush>去刷句</button>
         <button type="button" class="gc-ghost" data-gc-export="csv">导出 CSV</button>
         <button type="button" class="gc-ghost" data-gc-export="anki">导出 Anki</button>
       </div>
     </section>`;
   }
 
-  function gcAutoPhase(today) {
-    if (today.reviewDue > 0) return 'review';
-    if (today.unknown < today.target && today.screen.length > 0) return 'screen';
-    if (today.learn.length > 0) return 'learn';
-    return 'finish';
+  function gcEmptyHtml(today) {
+    let histHtml = '';
+    if (_gc.historyResult) histHtml += `<div class="gc-history-result">上一批历史词：测 ${_gc.historyResult.total} · 认识 ${_gc.historyResult.known}</div>`;
+    if (today.historyUnverifiedCount > 0) {
+      histHtml += `<button type="button" class="gc-ghost" data-gc-history>测历史未验证词（每批 20 · 共 ${today.historyUnverifiedCount} 个）</button>`;
+    }
+    return `<section class="gc-card gc-center gc-finish" data-gc-card="empty">
+      <div class="gc-finish-badge" aria-hidden="true"><i class="ri-book-open-line"></i></div>
+      <h2 class="gc-finish-title">今天还没有读到句子</h2>
+      <p class="gc-finish-sub">先去刷几句，再回来测今天读到的目标词。未刷先攻不阻拦，当前可先处理到期复习或历史未验证词。</p>
+      ${histHtml}
+      <div class="gc-actions gc-finish-actions">
+        <button type="button" class="gc-primary" data-gc-brush>去刷句</button>
+        <button type="button" class="gc-ghost" data-gc-home>回首页</button>
+      </div>
+    </section>`;
+  }
+
+  function gcRenderFinish(today) {
+    if (!today.totalWords && today.reviewDone === 0 && today.reviewAllDue === 0 && !today.sentencesDone && today.correct === 0) {
+      return gcEmptyHtml(today);
+    }
+    return gcFinishHtml(today);
+  }
+
+  function gcResolvePhase(today) {
+    let phase = _gc.phase;
+    if (phase === 'screen' && _gc.screenSource === 'history') {
+      if ((!_gc.historyWords || !_gc.historyWords.length) && !_gc.spotQueue.length && !_gc.feedback) {
+        if (_gc.historyStats) _gc.historyResult = { total: _gc.historyStats.total, known: _gc.historyStats.known, unknown: _gc.historyStats.unknown };
+        _gc.screenSource = 'today'; _gc.historyWords = null;
+        phase = 'auto';
+      }
+    }
+    if (phase === 'review' && !_gc.feedback && today.reviewDue === 0) phase = 'auto';
+    if (phase === 'cloze' && !_gc.feedback && (!_gc.clozeList || _gc.clozePos >= _gc.clozeList.length)) phase = 'auto';
+    if (phase === 'weekly' && !_gc.feedback && (!_gc.weeklyList || _gc.weeklyPos >= _gc.weeklyList.length)) phase = 'auto';
+    if (phase === 'learn' && (!_gc.studyBatch || _gc.studyIdx >= _gc.studyBatch.length)) phase = 'auto';
+    if (phase === 'spot' && !_gc.feedback && !_gc.spotWord && (!_gc.spotQueue || !_gc.spotQueue.length)) phase = 'auto';
+    if ((phase === 'screen' || phase === 'auto') && _gc.screenSource === 'history' &&
+        _gc.historyWords && _gc.historyWords.length && !_gc.feedback) {
+      phase = 'screen';
+      _gc.phase = 'screen';
+      return phase;
+    }
+    if (phase === 'screen' && !gcScreenPending(today).length) phase = 'auto';
+    if (phase === 'finish') {
+      if (today.reviewDue > 0 || today.screenPending.length > 0 || today.learnQueue.length > 0) phase = 'auto';
+    }
+    if (phase === 'auto') {
+      if (today.reviewDue > 0) {
+        phase = 'review'; _gc.feedback = null; _gc.input = ''; _gc.closeHint = false;
+      } else if (today.screenPending.length > 0) {
+        phase = 'screen';
+        if (_gc.screenSource !== 'history' || !(_gc.historyWords && _gc.historyWords.length)) _gc.screenSource = 'today';
+        if (!_gc.screenMode) _gc.screenMode = today.screenPending.length > 100 ? 'batch' : 'one';
+        _gc.screenCurrent = '';
+      } else if (today.learnQueue.length > 0) {
+        phase = 'learn';
+        _gc.studyBatch = today.learnQueue.slice(); _gc.studyIdx = 0; _gc.learnSentIdx = 0;
+        _gc.feedback = null; _gc.input = ''; _gc.closeHint = false;
+      } else {
+        phase = 'finish';
+      }
+    }
+    if (phase === 'screen') {
+      const pending = gcScreenPending(today);
+      if (!_gc.screenMode) _gc.screenMode = pending.length > 100 ? 'batch' : 'one';
+    }
+    _gc.phase = phase;
+    return phase;
   }
 
   function renderGongci(view) {
     if (typeof dataReady === 'undefined' || !dataReady) { view.innerHTML = loadingHtml(); return; }
-    /* 旧缓存兜底：EdgeOne 曾把 /js/plan-engine.js 按一年强缓存；若浏览器混用了新 app.js + 旧引擎，
-       直接渲染会因 ShadowPlan.gongciToday 不存在抛错，页面卡在原地像「点不动」。给一个明确出口。 */
-    if (!window.ShadowPlan || typeof window.ShadowPlan.gongciToday !== 'function' || typeof window.ShadowPlan.gongciCloze !== 'function') {
+    if (!window.ShadowPlan || typeof window.ShadowPlan.gongciToday !== 'function' ||
+        typeof window.ShadowPlan.gongciCheckWord !== 'function' || typeof window.ShadowPlan.gongciTiers !== 'function') {
       view.innerHTML = '<div class="st-empty-start"><h1>攻词模式还没加载完整</h1>'
         + '<p>页面脚本混到了旧缓存，点一下重新加载即可。</p>'
         + '<button class="st-open-me" type="button" data-gc-reload>重新加载</button></div>';
@@ -552,152 +930,309 @@
       if (rb) rb.addEventListener('click', () => location.reload());
       return;
     }
-    const st = (typeof TASK !== 'undefined' && TASK.state) ? (TASK.state() || window.ShadowPlan.emptyState()) : window.ShadowPlan.emptyState();
-    const today = window.ShadowPlan.gongciToday(st, { now: Date.now(), boundaryHour: GC_DAY_BOUNDARY, words: gcWords() });
-    let phase = _gc.phase;
-    if (phase === 'review' && today.reviewDue === 0 && !_gc.feedback) { _gc.phase = 'auto'; phase = 'auto'; }
-    if (phase === 'cloze' && (!_gc.clozeList || _gc.clozePos >= _gc.clozeList.length)) { _gc.phase = 'auto'; phase = 'auto'; }
-    if (phase === 'finish' && (today.reviewDue > 0 || today.learn.length > 0 ||
-        (today.unknown < today.target && today.screen.length > 0))) {
-      _gc.phase = 'auto'; phase = 'auto';
+    const today = gcTodayInfo();
+    if (!today) { view.innerHTML = loadingHtml(); return; }
+    if (today.paused) {
+      view.innerHTML = `<div class="gc-page" data-gc-phase="paused">${gcHeaderHtml(today)}${gcGuideHtml()}${gcPausedHtml(today)}</div>`;
+      gcBindEvents(view, 'paused', today);
+      return;
     }
-    if (phase === 'auto') {
-      phase = gcAutoPhase(today);
-      if (phase === 'review') {
-        _gc.phase = 'review'; _gc.feedback = null; _gc.input = ''; _gc.closeHint = false;
-      } else if (phase === 'learn') {
-        _gc.phase = 'learn';
-        _gc.studyBatch = today.learn.slice(); _gc.studyIdx = 0; _gc.feedback = null;
-      } else if (phase === 'finish') {
-        _gc.phase = 'finish';
-      }
-    }
+    const phase = gcResolvePhase(today);
     let card = '';
     if (phase === 'review') {
-      const word = _gc.feedback ? _gc.feedback.word : today.due[0];
-      _gc.currentWord = word || '';
-      if (!word) { _gc.phase = 'auto'; _gc.feedback = null; renderGongci(view); return; }
-      card = gcClozeHtml('review', today, word);
+      const word = (_gc.feedback && _gc.feedback.word) || today.reviewQueue[0] || '';
+      if (!word) { _gc.phase = 'auto'; renderGongci(view); return; }
+      _gc.workWord = word; _gc.currentWord = word;
+      card = gcClozeCardHtml('review', today, word);
     } else if (phase === 'screen') {
-      _gc.currentWord = today.screen[0];
-      card = gcScreenHtml(today);
+      const pending = gcScreenPending(today);
+      if (!pending.length) { _gc.phase = 'auto'; renderGongci(view); return; }
+      const mode = _gc.screenMode || (pending.length > 100 ? 'batch' : 'one');
+      _gc.screenMode = mode;
+      card = mode === 'batch' ? gcScreenBatchHtml(today, pending) : gcScreenOneHtml(today, pending);
+    } else if (phase === 'spot') {
+      const word = (_gc.feedback && _gc.feedback.word) || _gc.spotWord || (_gc.spotQueue && _gc.spotQueue[0]) || '';
+      if (!word) { _gc.phase = 'auto'; renderGongci(view); return; }
+      _gc.spotWord = word; _gc.currentWord = word;
+      card = gcClozeCardHtml('spot', today, word);
     } else if (phase === 'learn') {
       if (!_gc.studyBatch || !_gc.studyBatch.length) { _gc.phase = 'auto'; renderGongci(view); return; }
-      _gc.currentWord = _gc.studyBatch[_gc.studyIdx];
-      card = gcLearnHtml();
+      card = gcLearnHtml(today);
     } else if (phase === 'cloze') {
-      _gc.currentWord = _gc.clozeList[_gc.clozePos];
-      card = gcClozeHtml('cloze', today, _gc.currentWord);
+      const word = (_gc.feedback && _gc.feedback.word) || (_gc.clozeList && _gc.clozeList[_gc.clozePos]) || '';
+      if (!word) { _gc.phase = 'auto'; renderGongci(view); return; }
+      _gc.currentWord = word;
+      card = gcClozeCardHtml('cloze', today, word);
+    } else if (phase === 'weekly') {
+      const word = (_gc.feedback && _gc.feedback.word) || (_gc.weeklyList && _gc.weeklyList[_gc.weeklyPos]) || '';
+      if (!word) { _gc.phase = 'auto'; renderGongci(view); return; }
+      _gc.currentWord = word;
+      card = gcClozeCardHtml('weekly', today, word);
     } else if (phase === 'finish') {
-      card = gcFinishHtml(today);
+      card = gcRenderFinish(today);
     }
-    view.innerHTML = `<div class="gc-page" data-gc-phase="${phase}">${gcHeaderHtml(today)}${card}</div>`;
+    view.innerHTML = `<div class="gc-page" data-gc-phase="${phase}" data-gc-screen-source="${esc(_gc.screenSource || 'today')}">${gcHeaderHtml(today)}${gcGuideHtml()}${card}</div>`;
     gcBindEvents(view, phase, today);
   }
 
-  function gcSubmit(kind) {
+  function gcSubmit() {
     const phase = _gc.phase;
-    let word = '';
-    if (phase === 'review') {
-      word = _gc.feedback ? _gc.feedback.word : _gc.currentWord;
-    } else if (phase === 'cloze') {
-      word = _gc.clozeList[_gc.clozePos];
-    }
+    const word = gcCurrentClozeWord();
     if (!word) return;
     const inputEl = document.getElementById('gcInput');
     const raw = inputEl ? inputEl.value : (_gc.input || '');
-    const res = window.ShadowPlan.gongciCheck(word, raw);
-    if (res.empty) {
-      if (inputEl) inputEl.focus();
-      return;
-    }
+    const q = gcQuestionFor(word, gcTodayInfo());
+    const res = window.ShadowPlan.gongciCheckWord(word, q.forms || q.form || word, raw);
+    if (res.empty) { if (inputEl) inputEl.focus(); return; }
     if (!res.ok && res.close && !_gc.closeHint) {
-      _gc.input = raw; _gc.closeHint = true;
-      gcRerender();
-      return;
+      _gc.input = raw; _gc.closeHint = true; gcRerender(); return;
     }
     const ok = res.ok;
+    let leech = false;
     try {
       if (typeof TASK !== 'undefined' && TASK.gongciPush) {
-        TASK.gongciPush(ok ? 'cloze_correct' : 'cloze_wrong', word);
+        if (phase === 'spot') {
+          TASK.gongciPush(ok ? 'screen_known' : 'screen_unknown', word, { kind: ok ? 'spot_pass' : 'spot_fail' });
+          if (_gc.spotSource === 'history') gcRemoveHistoryWord(word, ok);
+        } else {
+          const kind = phase === 'review' ? 'review' : (phase === 'weekly' ? 'weekly' : 'learn');
+          TASK.gongciPush(ok ? 'cloze_correct' : 'cloze_wrong', word, { kind: kind });
+        }
+      }
+      if (typeof TASK !== 'undefined' && TASK.state) {
+        const st = TASK.state();
+        const g = st && window.ShadowPlan.gongciState ? window.ShadowPlan.gongciState(st, word) : null;
+        leech = !!(g && g.leech);
       }
     } catch (e) {}
+    if (phase === 'weekly' && ok) _gc.weeklyCorrect += 1;
     _gc.input = raw;
-    _gc.feedback = { ok: ok, word: word };
-    _gc.lastReviewWord = word;
-    if (!ok) {
-      if (phase === 'cloze' && !_gc.retestMode && _gc.missed.indexOf(word) < 0) _gc.missed.push(word);
-      gcSpeak(word);
-    }
+    _gc.feedback = { ok: ok, word: word, question: q, phase: phase, leech: leech };
+    if (!ok) gcSpeak(q.source || word);
     gcRerender();
   }
 
   function gcNextAfterFeedback() {
     if (!_gc.feedback) return;
-    const phase = _gc.phase;
+    const fb = _gc.feedback;
     _gc.feedback = null; _gc.input = ''; _gc.closeHint = false;
+    gcAdvanceAfter(fb.phase, fb.word);
+    gcRerender();
+  }
+  function gcAppeal() {
+    const fb = _gc.feedback;
+    if (!fb) return;
+    try { if (typeof TASK !== 'undefined' && TASK.gongciPush) TASK.gongciPush('cloze_appeal', fb.word); } catch (e) {}
+    _gc.feedback = null; _gc.input = ''; _gc.closeHint = false;
+    gcAdvanceAfter(fb.phase, fb.word);
+    gcRerender();
+  }
+  function gcAdvanceAfter(phase, word) {
     if (phase === 'review') {
-      const t = gcTodayInfo();
-      if (!t || t.reviewDue === 0) { _gc.phase = 'auto'; _gc.clozeList = null; _gc.clozePos = 0; }
-      // 还有到期词就留在 review，render 会取下一条 due
-      gcRerender();
+      _gc.workWord = '';
+      _gc.phase = 'auto';
       return;
     }
     if (phase === 'cloze') {
       _gc.clozePos++;
-      if (_gc.clozePos >= _gc.clozeList.length) {
-        if (!_gc.retestMode && _gc.missed.length > 0) {
-          _gc.clozeList = _gc.missed.slice();
-          _gc.missed = [];
-          _gc.retestMode = true;
-          _gc.clozePos = 0;
-        } else {
-          _gc.phase = 'finish';
-          _gc.clozeList = null; _gc.clozePos = 0; _gc.retestMode = false; _gc.missed = [];
+      if (!_gc.clozeList || _gc.clozePos >= _gc.clozeList.length) {
+        _gc.phase = 'auto'; _gc.clozeList = null; _gc.clozePos = 0;
+      }
+      return;
+    }
+    if (phase === 'weekly') {
+      _gc.weeklyPos++;
+      if (!_gc.weeklyList || _gc.weeklyPos >= _gc.weeklyList.length) {
+        _gc.weeklyResult = { total: _gc.weeklyList ? _gc.weeklyList.length : 0, correct: _gc.weeklyCorrect };
+        _gc.phase = 'auto'; _gc.weeklyList = null; _gc.weeklyPos = 0;
+      }
+      return;
+    }
+    if (phase === 'spot') {
+      if (_gc.spotQueue && _gc.spotQueue.length && _gc.spotQueue[0] === word) _gc.spotQueue.shift();
+      else if (_gc.spotQueue && _gc.spotQueue.length) {
+        const i = _gc.spotQueue.indexOf(word); if (i >= 0) _gc.spotQueue.splice(i, 1);
+      }
+      _gc.spotWord = _gc.spotQueue && _gc.spotQueue.length ? _gc.spotQueue[0] : '';
+      if (_gc.spotQueue && _gc.spotQueue.length) {
+        _gc.phase = 'spot';
+      } else {
+        _gc.phase = 'auto';
+        _gc.spotFrom = '';
+        if (_gc.screenSource === 'history' && (!_gc.historyWords || !_gc.historyWords.length)) {
+          gcEndHistoryBatch();
         }
       }
+      return;
+    }
+  }
+
+  function gcCurrentScreenPending() {
+    const t = gcTodayInfo();
+    return gcScreenPending(t);
+  }
+  function gcScreenAnswer(kind) {
+    const t = gcTodayInfo();
+    if (!t) return;
+    const src = _gc.screenSource || 'today';
+    const pending = gcScreenPending(t);
+    if (!pending.length) { _gc.phase = 'auto'; gcRerender(); return; }
+    const w = pending[0];
+    if (kind === 'known' && window.ShadowPlan.gongciSpotSelected(w, t.day)) {
+      _gc.spotQueue = [w]; _gc.spotWord = w; _gc.spotFrom = 'one'; _gc.spotSource = src;
+      _gc.phase = 'spot'; _gc.feedback = null; _gc.input = ''; _gc.closeHint = false;
       gcRerender();
       return;
     }
+    try {
+      if (typeof TASK !== 'undefined' && TASK.gongciPush) {
+        TASK.gongciPush(kind === 'known' ? 'screen_known' : 'screen_unknown', w, { kind: 'one' });
+      }
+    } catch (e) {}
+    if (src === 'history') gcRemoveHistoryWord(w, kind === 'known');
+    _gc.screenStack.push({ w: w, source: src, kind: kind });
+    _gc.screenCurrent = '';
+    _gc.phase = 'auto';
+    if (src === 'history' && (!_gc.historyWords || !_gc.historyWords.length)) gcEndHistoryBatch();
     gcRerender();
   }
 
-  function gcScreenAnswer(kind) {
-    const t = gcTodayInfo();
-    if (!t || !t.screen.length) { gcRerender(); return; }
-    const w = t.screen[0];
+  function gcUndo() {
+    if (!_gc.screenStack || !_gc.screenStack.length) return;
+    const item = _gc.screenStack.pop();
     try {
-      if (typeof TASK !== 'undefined' && TASK.gongciPush) {
-        TASK.gongciPush(kind === 'known' ? 'screen_known' : 'screen_unknown', w);
-      }
+      if (typeof TASK !== 'undefined' && TASK.gongciPush) TASK.gongciPush('screen_undo', item.w, { kind: 'undo' });
     } catch (e) {}
-    _gc.phase = 'auto'; _gc.feedback = null; _gc.input = ''; _gc.closeHint = false;
+    if (item.source === 'history') {
+      if (_gc.historyWords) {
+        if (_gc.historyWords.indexOf(item.w) < 0) _gc.historyWords.unshift(item.w);
+      }
+      if (_gc.historyStats) {
+        if (item.kind === 'known') _gc.historyStats.known = Math.max(0, _gc.historyStats.known - 1);
+        else _gc.historyStats.unknown = Math.max(0, _gc.historyStats.unknown - 1);
+      }
+    }
+    _gc.screenSource = item.source || 'today';
+    _gc.screenCurrent = '';
+    _gc.feedback = null; _gc.input = ''; _gc.closeHint = false;
+    _gc.phase = 'screen';
+    gcRerender();
+  }
+
+  function gcRemoveHistoryWord(w, known) {
+    if (_gc.screenSource !== 'history' && _gc.spotSource !== 'history') return;
+    if (_gc.historyWords) {
+      const i = _gc.historyWords.indexOf(w);
+      if (i >= 0) _gc.historyWords.splice(i, 1);
+    }
+    if (_gc.historyStats) {
+      if (known) _gc.historyStats.known += 1; else _gc.historyStats.unknown += 1;
+    }
+  }
+  function gcEndHistoryBatch() {
+    if (!_gc.historyStats) { _gc.screenSource = 'today'; _gc.historyWords = null; return; }
+    _gc.historyResult = { total: _gc.historyStats.total, known: _gc.historyStats.known, unknown: _gc.historyStats.unknown };
+    _gc.screenSource = 'today';
+    _gc.historyWords = null;
+    _gc.historyStats = null;
+    if (_gc.phase === 'screen') _gc.phase = 'auto';
+  }
+
+  function gcBatchSubmit(view, today) {
+    const src = _gc.screenSource || 'today';
+    const pending = gcScreenPending(today);
+    if (!pending.length) return;
+    const pageSize = 20;
+    const totalPages = Math.max(1, Math.ceil(pending.length / pageSize));
+    const page = Math.max(0, Math.min(_gc.batchPage || 0, totalPages - 1));
+    const rowsWords = pending.slice(page * pageSize, page * pageSize + pageSize);
+    const unknownSet = {};
+    view.querySelectorAll('input[data-gc-batch-unknown]:checked').forEach((cb) => {
+      unknownSet[cb.getAttribute('data-gc-batch-unknown')] = 1;
+    });
+    const events = [];
+    const sampled = [];
+    let knownN = 0, unknownN = 0;
+    rowsWords.forEach((w) => {
+      if (unknownSet[w]) {
+        events.push({ type: 'screen_unknown', w: w, kind: 'batch' });
+        unknownN++;
+      } else if (window.ShadowPlan.gongciSpotSelected(w, today.day)) {
+        sampled.push(w);
+      } else {
+        events.push({ type: 'screen_known', w: w, kind: 'batch' });
+        knownN++;
+      }
+    });
+    try {
+      if (events.length && typeof TASK !== 'undefined' && TASK.gongciPushMany) TASK.gongciPushMany(events);
+    } catch (e) {}
+    if (src === 'history') {
+      rowsWords.forEach((w) => { if (unknownSet[w] || sampled.indexOf(w) < 0) gcRemoveHistoryWord(w, !unknownSet[w] ? true : false); });
+    }
+    _gc.batchPage = 0;
+    _gc.batchUnknown = {};
+    if (sampled.length) {
+      _gc.spotQueue = sampled.slice();
+      _gc.spotWord = sampled[0]; _gc.spotFrom = 'batch'; _gc.spotSource = src;
+      _gc.phase = 'spot'; _gc.feedback = null; _gc.input = ''; _gc.closeHint = false;
+    } else {
+      _gc.phase = 'auto';
+      if (src === 'history' && (!_gc.historyWords || !_gc.historyWords.length)) gcEndHistoryBatch();
+    }
     gcRerender();
   }
 
   function gcLearnNext() {
     if (_gc.phase !== 'learn' || !_gc.studyBatch) return;
     _gc.studyIdx++;
+    _gc.learnSentIdx = 0;
     if (_gc.studyIdx >= _gc.studyBatch.length) {
-      gcStartCloze(_gc.studyBatch);
+      _gc.clozeList = _gc.studyBatch.slice();
+      _gc.clozePos = 0;
+      _gc.studyBatch = null; _gc.studyIdx = 0;
+      _gc.phase = 'cloze';
+      _gc.feedback = null; _gc.input = ''; _gc.closeHint = false;
     }
     gcRerender();
   }
 
-  function gcSetTarget(delta) {
+  function gcStartWeekly() {
+    try {
+      const st = (typeof TASK !== 'undefined' && TASK.state) ? TASK.state() : null;
+      const list = st ? window.ShadowPlan.gongciWeekly(st, { now: Date.now(), boundaryHour: GC_DAY_BOUNDARY }) : [];
+      if (!list.length) {
+        if (typeof showAbToast === 'function') showAbToast('本周暂无需要复测的词');
+        return;
+      }
+      _gc.weeklyList = list.slice();
+      _gc.weeklyPos = 0;
+      _gc.weeklyCorrect = 0;
+      _gc.weeklyResult = null;
+      _gc.phase = 'weekly';
+      _gc.feedback = null; _gc.input = ''; _gc.closeHint = false;
+      gcRerender();
+    } catch (e) {}
+  }
+  function gcStartHistory() {
     const t = gcTodayInfo();
-    const SP = window.ShadowPlan;
-    const cur = t ? t.target : SP.GC_TARGET_DEFAULT;
-    const floor = Math.max(SP.GC_TARGET_MIN, t ? t.unknown : 0);
-    const next = Math.max(floor, Math.min(SP.GC_TARGET_MAX, cur + Number(delta || 0)));
-    if (next !== cur) {
-      try { if (typeof TASK !== 'undefined' && TASK.gongciSetTarget) TASK.gongciSetTarget(next); } catch (e) {}
+    if (!t || !t.historyUnverified || !t.historyUnverified.length) {
+      if (typeof showAbToast === 'function') showAbToast('没有历史未验证词了');
+      return;
     }
+    const list = t.historyUnverified.slice(0, 20);
+    _gc.historyWords = list.slice();
+    _gc.historyStats = { total: list.length, known: 0, unknown: 0 };
+    _gc.screenSource = 'history';
+    _gc.screenMode = 'one';
+    _gc.screenStack = [];
+    _gc.batchPage = 0;
+    _gc.batchUnknown = {};
+    _gc.feedback = null; _gc.input = ''; _gc.closeHint = false;
+    _gc.phase = 'screen';
     gcRerender();
   }
 
-  /* 导出攻词生词（认识的不算；攻过的词按测出来的先后）：
-     CSV 含 词 / 美式音标 / 释义 / 例句 / 例句译文；Anki 走 TSV 两列（正面词，背面音标+释义+例句）。 */
   function gcExportRows() {
     const st = (typeof TASK !== 'undefined' && TASK.state) ? (TASK.state() || window.ShadowPlan.emptyState()) : window.ShadowPlan.emptyState();
     const gc = (st && st.gongci) || {};
@@ -736,36 +1271,108 @@
   }
 
   function gcBindEvents(view, phase, today) {
+    const gd = view.querySelector('[data-gc-guide-close]');
+    if (gd) gd.addEventListener('click', () => {
+      try { localStorage.setItem('ielts.gc.guide.v3', '1'); } catch (e) {}
+      gcRerender();
+    });
     view.querySelectorAll('[data-gc-speak]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
-        e.preventDefault();
+        e.preventDefault(); e.stopPropagation();
         const kind = btn.getAttribute('data-gc-speak');
-        const w = _gc.currentWord;
-        if (!w) return;
-        if (kind === 'ex') gcSpeak(gcInfo(w).ex || '');
-        else gcSpeak(w);
+        let text = '';
+        if (kind === 'word') text = (_gc.feedback && _gc.feedback.word) || _gc.currentWord || '';
+        else if (kind === 'ex') text = gcInfo(_gc.currentWord).ex || '';
+        else if (kind === 'sentence') text = (_gc.feedback && _gc.feedback.question && _gc.feedback.question.source) || '';
+        else if (kind === 'sent') {
+          const sid = Number(btn.getAttribute('data-gc-sent-id'));
+          if (Number.isFinite(sid)) {
+            const raw = (typeof SENT_RAW !== 'undefined' && SENT_RAW[sid]) || '';
+            text = window.ShadowPlan.gongciCleanSentence(raw);
+          }
+        }
+        if (text) gcSpeak(text);
       });
     });
     view.querySelectorAll('[data-gc-screen]').forEach((btn) => {
       btn.addEventListener('click', () => gcScreenAnswer(btn.getAttribute('data-gc-screen')));
     });
+    view.querySelectorAll('[data-gc-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        _gc.screenMode = btn.getAttribute('data-gc-mode');
+        _gc.batchPage = 0; _gc.screenCurrent = '';
+        gcRerender();
+      });
+    });
+    const undoBtn = view.querySelector('[data-gc-undo]');
+    if (undoBtn) undoBtn.addEventListener('click', gcUndo);
+    view.querySelectorAll('input[data-gc-batch-unknown]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        const w = cb.getAttribute('data-gc-batch-unknown');
+        _gc.batchUnknown[w] = cb.checked ? 1 : 0;
+        const row = cb.closest('.gc-b-row');
+        if (row) row.classList.toggle('is-unknown', cb.checked);
+      });
+    });
+    const submitBatch = view.querySelector('[data-gc-batch-submit]');
+    if (submitBatch) submitBatch.addEventListener('click', () => gcBatchSubmit(view, today));
+    const bPrev = view.querySelector('[data-gc-batch-prev]');
+    if (bPrev) bPrev.addEventListener('click', () => { _gc.batchPage = Math.max(0, (_gc.batchPage || 0) - 1); gcRerender(); });
+    const bNext = view.querySelector('[data-gc-batch-next]');
+    if (bNext) bNext.addEventListener('click', () => { _gc.batchPage = (_gc.batchPage || 0) + 1; gcRerender(); });
     const learnNext = view.querySelector('[data-gc-learn-next]');
     if (learnNext) learnNext.addEventListener('click', gcLearnNext);
+    const sPrev = view.querySelector('[data-gc-sent-prev]');
+    if (sPrev) sPrev.addEventListener('click', () => { _gc.learnSentIdx = Math.max(0, (_gc.learnSentIdx || 0) - 1); gcRerender(); });
+    const sNext = view.querySelector('[data-gc-sent-next]');
+    if (sNext) sNext.addEventListener('click', () => { _gc.learnSentIdx = (_gc.learnSentIdx || 0) + 1; gcRerender(); });
     const form = document.getElementById('gcForm');
-    if (form) {
-      form.addEventListener('submit', (e) => { e.preventDefault(); gcSubmit(phase); });
-    }
+    if (form) form.addEventListener('submit', (e) => { e.preventDefault(); gcSubmit(); });
     const nextBtn = view.querySelector('[data-gc-next]');
     if (nextBtn) nextBtn.addEventListener('click', gcNextAfterFeedback);
-    view.querySelectorAll('[data-gc-target]').forEach((btn) => {
-      btn.addEventListener('click', () => gcSetTarget(Number(btn.getAttribute('data-gc-target'))));
+    const appealBtn = view.querySelector('[data-gc-appeal]');
+    if (appealBtn) appealBtn.addEventListener('click', gcAppeal);
+    view.querySelectorAll('[data-gc-jump]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const s = Number(btn.getAttribute('data-gc-jump'));
+        const w = btn.getAttribute('data-gc-jump-word') || (_gc.feedback && _gc.feedback.word) || _gc.currentWord || '';
+        if (window.TASK && typeof TASK.gcJump === 'function') TASK.gcJump(w, s);
+      });
     });
+    const pauseOpen = view.querySelector('[data-gc-pause-open]');
+    if (pauseOpen) pauseOpen.addEventListener('click', () => { _gc.pauseOpen = !_gc.pauseOpen; gcRerender(); });
+    const pCancel = view.querySelector('[data-gc-pause-cancel]');
+    if (pCancel) pCancel.addEventListener('click', () => { _gc.pauseOpen = false; gcRerender(); });
+    view.querySelectorAll('[data-gc-pause-delta]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const d = Number(btn.getAttribute('data-gc-pause-delta')) || 0;
+        _gc.pauseDays = Math.max(1, Math.min(60, (_gc.pauseDays || 5) + d));
+        gcRerender();
+      });
+    });
+    const pConfirm = view.querySelector('[data-gc-pause-confirm]');
+    if (pConfirm) pConfirm.addEventListener('click', () => {
+      try { if (typeof TASK !== 'undefined' && TASK.gongciPause) TASK.gongciPause(_gc.pauseDays); } catch (e) {}
+      _gc.pauseOpen = false; _gc.phase = 'auto'; _gc.feedback = null; _gc.input = ''; _gc.closeHint = false;
+      gcRerender();
+    });
+    const resumeBtn = view.querySelector('[data-gc-resume]');
+    if (resumeBtn) resumeBtn.addEventListener('click', () => {
+      try { if (typeof TASK !== 'undefined' && TASK.gongciResume) TASK.gongciResume(); } catch (e) {}
+      _gc.phase = 'auto'; gcRerender();
+    });
+    const weeklyBtn = view.querySelector('[data-gc-weekly]');
+    if (weeklyBtn) weeklyBtn.addEventListener('click', gcStartWeekly);
+    const histBtn = view.querySelector('[data-gc-history]');
+    if (histBtn) histBtn.addEventListener('click', gcStartHistory);
     const homeBtn = view.querySelector('[data-gc-home]');
     if (homeBtn) homeBtn.addEventListener('click', () => { location.hash = '#/home'; });
+    const brushBtn = view.querySelector('[data-gc-brush]');
+    if (brushBtn) brushBtn.addEventListener('click', () => { location.hash = '#/home'; });
     view.querySelectorAll('[data-gc-export]').forEach((btn) => {
       btn.addEventListener('click', () => gcExportFile(btn.getAttribute('data-gc-export')));
     });
-    if ((phase === 'cloze' || phase === 'review') && !_gc.feedback) {
+    if ((phase === 'cloze' || phase === 'review' || phase === 'spot' || phase === 'weekly') && !_gc.feedback) {
       const inp = document.getElementById('gcInput');
       if (inp) {
         try { inp.focus({ preventScroll: true }); } catch (e) { try { inp.focus(); } catch (e2) {} }
@@ -774,26 +1381,36 @@
     }
   }
 
-  /* 键盘：测一测 ← 不认识 / → 认识；挖空反馈态 Enter 继续（输入框里的 Enter 走 form submit）。
-     用捕获阶段：主站全局键盘（任务模式翻句等）在冒泡阶段，且会对 ←/→ preventDefault；
-     这里在攻词页先把这两个键截住，离开攻词页就原样放行。 */
+  /* 键盘：测一测逐个模式 ← 不认识 / → 认识；挖空反馈态 Enter 继续；输入框 Enter 走 form submit。
+     捕获阶段先截住，避免主站全局键盘（任务模式翻句）抢键。 */
   document.addEventListener('keydown', (e) => {
     try {
       if (!window.APP3 || !window.APP3.current || window.APP3.current() !== 'gongci') return;
       const page = document.querySelector('.gc-page');
       if (!page) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+      const inField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
       const phaseAttr = page.getAttribute('data-gc-phase');
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        if (phaseAttr === 'screen' && !_gc.feedback) {
-          e.preventDefault();
-          e.stopPropagation();
-          gcScreenAnswer(e.key === 'ArrowLeft' ? 'unknown' : 'known');
+      if (phaseAttr === 'screen' && !inField) {
+        const t = gcTodayInfo();
+        const pending = gcScreenPending(t);
+        const mode = _gc.screenMode || (pending.length > 100 ? 'batch' : 'one');
+        if (mode === 'one' && pending.length) {
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            e.preventDefault(); e.stopPropagation();
+            gcScreenAnswer(e.key === 'ArrowLeft' ? 'unknown' : 'known');
+            return;
+          }
         }
-      } else if (e.key === 'Enter' && _gc.feedback) {
-        e.preventDefault();
-        e.stopPropagation();
+      }
+      if (e.key === 'Enter' && _gc.feedback) {
+        e.preventDefault(); e.stopPropagation();
         gcNextAfterFeedback();
+        return;
+      }
+      if (e.key === 'Escape' && _gc.pauseOpen) {
+        _gc.pauseOpen = false; gcRerender();
       }
     } catch (err) {}
   }, true);
@@ -801,6 +1418,7 @@
   window.APP3 = Object.assign(window.APP3, {
     renderGongci, gongciResetSession: gcResetSession,
     gongciTodayInfo: gcTodayInfo, gongciExportText: gcExportText,
+    gcStartWeekly, gcStartHistory,
   });
 
   /* ---- 3.0 学习数据页（M2，PRD §5）----
@@ -826,6 +1444,12 @@
        数字全部经 TASK.todayProgress() 取（与任务条辅行同一份派生），界面不自己数账。 */
     const tp = (typeof TASK !== 'undefined' && TASK.todayProgress)
       ? TASK.todayProgress() : { done: 0, planned: 0, left: 0, minutes: 0 };
+    let gcTiers = null;
+    try {
+      const stT = (typeof TASK !== 'undefined' && TASK.state) ? TASK.state() : null;
+      const SP = window.ShadowPlan;
+      if (stT && SP && typeof SP.gongciTiers === 'function') gcTiers = SP.gongciTiers(stT, gcWords());
+    } catch (e) {}
     view.innerHTML = `<div class="stats-page">
       <h1 class="pg-title">学习数据</h1>
       <section class="st-block" data-block="today" aria-labelledby="stH0">
@@ -836,6 +1460,15 @@
           <div class="st-num" data-k="today-left"><b>${tp.left}</b><span>今天还剩句数</span></div>
         </div>
       </section>
+      ${gcTiers ? `<section class="st-block" data-block="gongci" aria-labelledby="stHGc" data-gc-tiers="${gcTiers.total}">
+        <h2 id="stHGc">攻词：已过完的词里，多少是真的会？</h2>
+        <div class="st-nums" data-cols="3">
+          <div class="st-num" data-k="gc-passed"><b>${gcTiers.passed}</b><span>已过完（未验证）</span></div>
+          <div class="st-num" data-k="gc-verified"><b>${gcTiers.verified}</b><span>已验证认识</span></div>
+          <div class="st-num" data-k="gc-weak"><b>${gcTiers.weak}</b><span>薄弱词</span></div>
+        </div>
+        <p class="st-gc-note">三档互斥，合计 ${gcTiers.total} 词（已过完 ${gcTiers.passedTouched} · 未接触 ${gcTiers.untouched}）。</p>
+      </section>` : ''}
       <section class="st-block" data-block="overview" aria-labelledby="stH1">
         <h2 id="stH1">我最近学得怎么样？</h2>
         <div class="st-nums" data-cols="5">

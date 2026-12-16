@@ -36,9 +36,13 @@
      不另开 localStorage 账本；「认识」与挖空答对共用 words[w] 的接触账（reps/due），
      所以通读接触满 12 次的词不会再进「测一测」新词流。 */
   const GC_INTERVALS = [1, 2, 4, 7, 15, 30];   // 答对后的间隔阶梯（天）
-  const GC_TARGET_DEFAULT = 15;
+  const GC_TARGET_DEFAULT = 15;                // 旧版「每日新词目标」字段，仅为兼容旧事件/存档保留
   const GC_TARGET_MIN = 5;
   const GC_TARGET_MAX = 30;
+  const GC_REVIEW_CAP = 30;                    // 每日到期复习封顶，超量顺延
+  const GC_LEARN_CAP = 40;                     // 每日学/挖负荷闸，超出顺延
+  const GC_WEEKLY_SIZE = 20;                   // 每周留存复测样本数
+  const GC_PAUSE_MAX_DAYS = 60;
 
   function clampGongciTarget(v) {
     const n = Math.round(Number(v));
@@ -46,9 +50,36 @@
     return Math.max(GC_TARGET_MIN, Math.min(GC_TARGET_MAX, n));
   }
 
+  function clampPauseDays(v) {
+    const n = Math.round(Number(v));
+    if (!Number.isFinite(n)) return 5;
+    return Math.max(1, Math.min(GC_PAUSE_MAX_DAYS, n));
+  }
+
   function newGongci() {
-    return { screened: false, known: false, step: 0, due: 0, lastAt: 0,
-             lastResult: '', screenedAt: 0, gradedAt: 0 };
+    return { screened: false, known: false, weak: false, verifiedAt: 0,
+             step: 0, due: 0, lastAt: 0, lastResult: '', lastKind: '',
+             screenedAt: 0, gradedAt: 0, wrongStreak: 0, leech: false,
+             appealedAt: 0, addedAt: 0 };
+  }
+
+  function gcInit(g) {
+    if (!g) return newGongci();
+    const base = newGongci();
+    for (const k in base) if (g[k] === undefined) g[k] = base[k];
+    return g;
+  }
+
+  /* 薄弱词（派生，不落盘）：未到「已验证认识」且当前状态是不认识/答错/连错强化。
+     不认识的词归薄弱；挖空答对后暂时退出薄弱（进「已过完未验证」），直到再次答错或认识。 */
+  function gongciIsWeak(st, w) {
+    const g = st && st.gongci && st.gongci[w];
+    if (!g) return false;
+    if (g.known) return false;
+    if (g.leech) return true;
+    if (g.lastResult === 'wrong') return true;
+    if (g.screened && !g.lastResult) return true;
+    return false;
   }
 
   /* 间隔推进纯函数：答对按 1→2→4→7→15→30 天走；旧 step 到 6（满阶梯）后
@@ -98,9 +129,24 @@
     return WORD_INTERVALS[Math.max(0, Math.min(reps, WORD_INTERVALS.length - 1))];
   }
 
+  function addDaysKey(day, n) {
+    const d = new Date(day + 'T12:00:00');
+    d.setDate(d.getDate() + Math.round(Number(n) || 0));
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  /* 周一为一周起点，周留存复测按自然周限 20 词。 */
+  function weekKey(day) {
+    const d = new Date(day + 'T12:00:00');
+    const dow = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - dow);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
   function emptyState() {
     return { v: 2, plan: null, words: {}, sents: {}, daily: {},
              gongci: {}, gcDaily: {}, gongciTarget: GC_TARGET_DEFAULT,
+             daySentIds: {}, wordSents: {}, gcPauses: [], gcWeekly: {},
              eventsSeen: 0, migratedAt: 0 };
   }
 
@@ -110,7 +156,7 @@
   function eventId(ev) {
     const s = [ev.type, ev.w || '', ev.s === undefined ? '' : ev.s, ev.day || '',
                ev.ts, ev.ok === undefined ? '' : (ev.ok ? 1 : 0), ev.kind || '',
-               ev.to || ''].join('|');
+               ev.to || '', ev.days || ''].join('|');
     let h = 2166136261;
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = (h * 16777619) >>> 0; }
     return h.toString(16) + '-' + s.length.toString(16);
@@ -136,10 +182,16 @@
     /* 老存档的 state 缓存里没有攻词槽：续算时补齐，别让旧对象缺字段。 */
     if (!st.gongci || typeof st.gongci !== 'object') st.gongci = {};
     if (!st.gcDaily || typeof st.gcDaily !== 'object') st.gcDaily = {};
+    if (!st.daySentIds || typeof st.daySentIds !== 'object') st.daySentIds = {};
+    if (!st.wordSents || typeof st.wordSents !== 'object') st.wordSents = {};
+    if (!Array.isArray(st.gcPauses)) st.gcPauses = [];
+    if (!st.gcWeekly || typeof st.gcWeekly !== 'object') st.gcWeekly = {};
     if (st.gongciTarget == null) st.gongciTarget = GC_TARGET_DEFAULT;
     const ids = new Set();
     const credited = new Set();          // 词 + 句 + 日 只记一次接触
     const daySents = new Map();          // dayKey → Set<句号>
+    /* 测一测「上一步撤销」用：记录按 day|word 最近一次筛选前的词槽快照，只在本次重放内使用。 */
+    const preScreen = new Map();
 
     /* 攻词记账与通读共用同一本接触账：同一天同一个词无论「认识」还是「挖空答对」
        只记一次接触（与 contact 的 w|s|day 同一个「一天一次」口径），reps/due 公式
@@ -156,6 +208,26 @@
       slot.due = ts + wordInterval(slot.reps) * DAY_MS;
     }
 
+    function snapshotG(g) {
+      const out = {};
+      const keys = ['screened','known','weak','verifiedAt','step','due','lastAt','lastResult','lastKind',
+        'screenedAt','gradedAt','wrongStreak','leech','appealedAt','addedAt','appealPrev'];
+      keys.forEach(function (k) {
+        if (g && g[k] !== undefined) out[k] = (k === 'appealPrev' && g[k]) ? Object.assign({}, g[k]) : g[k];
+      });
+      return out;
+    }
+
+    function applySnapshotG(w, snap, existed) {
+      if (!existed) { delete st.gongci[w]; return; }
+      const g = st.gongci[w] || (st.gongci[w] = newGongci());
+      Object.keys(g).forEach(function (k) { if (k === 'appealPrev') return; delete g[k]; });
+      Object.keys(snap).forEach(function (k) {
+        g[k] = (k === 'appealPrev' && snap[k]) ? Object.assign({}, snap[k]) : snap[k];
+      });
+      gcInit(g);
+    }
+
     for (let n = 0; n < events.length; n++) {
       const ev = events[n] || {};
       const id = ev.id || eventId(ev);
@@ -163,6 +235,7 @@
       ids.add(id);
       st.eventsSeen++;
       const day = ev.day || dayKey(ev.ts || 0, boundary);
+      const ts = ev.ts || 0;
 
       if (ev.type === 'contact') {
         if (!ev.w) continue;
@@ -171,6 +244,10 @@
         st.sents[ev.s] = { lastReadAt: Math.max(st.sents[ev.s] ? st.sents[ev.s].lastReadAt : 0, ev.ts || 0) };
         if (!daySents.has(day)) daySents.set(day, new Set());
         daySents.get(day).add(sKey);
+        /* 今天实际读完的句子集合（按句去重、保留当天首次接触时间戳），攻词当日词表唯一来源。 */
+        const dmap = st.daySentIds[day] || (st.daySentIds[day] = {});
+        if (!(sKey in dmap) || (ts && ts < dmap[sKey])) dmap[sKey] = ts;
+        st.wordSents[ev.w] = sKey;
         const creditKey = ev.w + '|' + sKey + '|' + day;
         /* 毕业词再被读到也照样进账（Task 2.5）。原来这里挡着 `before !== 'graduated'` 是
            "毕业 = 永不再见"的另一半：事件不进来，引擎就算把词排回池子，due 也永远不顺延，
@@ -179,48 +256,151 @@
         if (!credited.has(creditKey)) {
           credited.add(creditKey);
           slot.reps++;
-          slot.lastContactAt = ev.ts || 0;
+          slot.lastContactAt = ts;
           slot.lastContactDay = day;
-          if (!slot.firstSeenAt) slot.firstSeenAt = ev.ts || 0;
+          if (!slot.firstSeenAt) slot.firstSeenAt = ts;
           /* due 必须跟着 reps 一起落在 guard 里面。原先它写在 guard 外面，
              于是「同一天把同一句再读一遍」虽然不加 reps，却把 due 又往后推了一截 ——
              既让排期漂移，也让「同 w|s|day 的重复 contact 对重放是空操作」这条不成立
              （事件流的安全合并、以及任何按这个前提做的压缩，都会因此改账）。
              一次接触 = 一天一次，这是 §5.1 的口径。 */
-          slot.due = (ev.ts || 0) + wordInterval(slot.reps) * DAY_MS;
+          slot.due = ts + wordInterval(slot.reps) * DAY_MS;
         }
-      } else if (ev.type === 'screen_known' || ev.type === 'screen_unknown' ||
-                 ev.type === 'cloze_correct' || ev.type === 'cloze_wrong') {
+      } else if (ev.type === 'screen_known' || ev.type === 'screen_unknown' || ev.type === 'screen_undo') {
         if (!ev.w) continue;
         const w = ev.w;
-        const ts = ev.ts || 0;
-        const g = st.gongci[w] || (st.gongci[w] = newGongci());
         const dg = st.gcDaily[day] || (st.gcDaily[day] = {});
         const mark = function (name) { (dg[name] || (dg[name] = {}))[w] = 1; };
-        if (ev.type === 'screen_known') {
-          if (!g.screenedAt) g.screenedAt = ts;
-          g.screened = true; g.known = true; g.lastAt = ts;
-          mark('gcKnown');
-          gongciCredit(w, ts, day);
-        } else if (ev.type === 'screen_unknown') {
-          if (!g.screenedAt) g.screenedAt = ts;
-          g.screened = true; g.known = false;
-          g.step = 0; g.due = 0; g.lastResult = ''; g.gradedAt = 0; g.lastAt = ts;
-          mark('gcUnknown');
-        } else {
-          const ok = ev.type === 'cloze_correct';
-          /* 「复习」= 这条 cloze 作答时该词已被排过期（lastResult 非空）且 due 日 ≤ 当天。
-             当天学完就重测（due 还在明天）不算复习，只算学习轮。 */
-          const wasReview = !!(g.lastResult && g.due && dayKey(g.due, boundary) <= day);
-          if (!g.screened) { g.screened = true; g.known = false; if (!g.screenedAt) g.screenedAt = ts; }
-          const r = gongciAdvance(g.step, ok, ts);
-          g.step = r.step; g.due = r.due; g.lastAt = ts;
-          g.lastResult = ok ? 'correct' : 'wrong';
-          if (!g.gradedAt) g.gradedAt = ts;
-          mark(ok ? 'gcCorrect' : 'gcWrong');
-          if (wasReview) mark('gcReview');
-          if (ok) gongciCredit(w, ts, day);
+        const unmark = function (name) { if (dg[name]) delete dg[name][w]; };
+        if (ev.type === 'screen_undo') {
+          const snap = preScreen.get(w + '|' + day);
+          if (!snap) continue;
+          applySnapshotG(w, snap.g, snap.gExisted);
+          if (snap.wordSlot) st.words[w] = Object.assign({}, snap.wordSlot);
+          else delete st.words[w];
+          if (snap.creditHad) credited.add(w + '|gc|' + day);
+          else { credited.delete(w + '|gc|' + day); }
+          unmark('gcKnown'); unmark('gcUnknown');
+          if (dg.gcSpot) delete dg.gcSpot[w];
+          preScreen.delete(w + '|' + day);
+          continue;
         }
+        const existed = !!st.gongci[w];
+        preScreen.set(w + '|' + day, {
+          gExisted: existed,
+          g: snapshotG(st.gongci[w]),
+          wordSlot: st.words[w] ? Object.assign({}, st.words[w]) : null,
+          creditHad: credited.has(w + '|gc|' + day),
+        });
+        const g = gcInit(st.gongci[w] || (st.gongci[w] = newGongci()));
+        if (!g.screenedAt) g.screenedAt = ts;
+        g.screened = true;
+        g.lastAt = ts;
+        g.lastKind = ev.kind || '';
+        dg.gcLastScreenAt = Math.max(Number(dg.gcLastScreenAt) || 0, ts);
+        if (ev.kind === 'spot_pass' || ev.kind === 'spot_fail') mark('gcSpot');
+        if (ev.type === 'screen_known') {
+          g.known = true; g.weak = false; g.verifiedAt = ts;
+          g.step = 0; g.due = 0; g.lastResult = ''; g.wrongStreak = 0; g.leech = false;
+          mark('gcKnown'); unmark('gcUnknown');
+          gongciCredit(w, ts, day);
+        } else {
+          g.known = false; g.weak = true; g.verifiedAt = 0;
+          g.step = 0; g.due = 0; g.lastResult = ''; g.gradedAt = 0;
+          g.lastResult = ''; g.lastKind = ''; g.wrongStreak = 0; g.leech = false;
+          mark('gcUnknown'); unmark('gcKnown');
+        }
+      } else if (ev.type === 'gongci_add') {
+        if (!ev.w) continue;
+        const w = ev.w;
+        const g = gcInit(st.gongci[w] || (st.gongci[w] = newGongci()));
+        const dg = st.gcDaily[day] || (st.gcDaily[day] = {});
+        if (!g.screenedAt) g.screenedAt = ts;
+        g.screened = true; g.known = false; g.weak = true;
+        g.step = 0; g.due = 0; g.lastResult = ''; g.lastKind = ''; g.gradedAt = 0;
+        g.wrongStreak = 0; g.leech = false; g.lastAt = ts; g.addedAt = ts; g.verifiedAt = 0;
+        (dg.gcUnknown || (dg.gcUnknown = {}))[w] = 1;
+        if (dg.gcKnown) delete dg.gcKnown[w];
+      } else if (ev.type === 'cloze_correct' || ev.type === 'cloze_wrong') {
+        if (!ev.w) continue;
+        const w = ev.w;
+        const ok = ev.type === 'cloze_correct';
+        const kind = ev.kind || '';
+        if (kind === 'weekly') {
+          /* 周留存复测：只度量，不改间隔、不碰接触账。 */
+          const wk = weekKey(day);
+          const bucket = st.gcWeekly[wk] || (st.gcWeekly[wk] = {});
+          bucket[w] = ok ? 1 : 0;
+          continue;
+        }
+        const g = gcInit(st.gongci[w] || (st.gongci[w] = newGongci()));
+        const dg = st.gcDaily[day] || (st.gcDaily[day] = {});
+        const mark = function (name) { (dg[name] || (dg[name] = {}))[w] = 1; };
+        const unmark = function (name) { if (dg[name]) delete dg[name][w]; };
+        /* 「复习」= 这条 cloze 作答时该词已被排过期（lastResult 非空）且 due 日 ≤ 当天，
+           或事件显式标记 kind='review'。到期复习与今日测一测重叠时只做这一次、两边都记完成。 */
+        const wasReview = kind === 'review' ||
+          !!(g.lastResult && g.due && dayKey(g.due, boundary) <= day);
+        if (!g.screened) { g.screened = true; g.known = false; if (!g.screenedAt) g.screenedAt = ts; }
+        g.appealPrev = { step: g.step, due: g.due, lastResult: g.lastResult, lastKind: g.lastKind, weak: g.weak };
+        const r = gongciAdvance(g.step, ok, ts);
+        g.step = r.step; g.due = r.due; g.lastAt = ts;
+        g.lastResult = ok ? 'correct' : 'wrong';
+        g.lastKind = kind || (wasReview ? 'review' : 'learn');
+        if (!g.gradedAt) g.gradedAt = ts;
+        if (ok) {
+          g.wrongStreak = 0; g.leech = false; g.weak = false;
+          mark('gcCorrect'); unmark('gcWrong');
+          unmark('gcAppealed');
+          gongciCredit(w, ts, day);
+        } else {
+          g.wrongStreak = (Number(g.wrongStreak) || 0) + 1;
+          if (g.wrongStreak >= 3) {
+            g.leech = true;
+            /* 连错 3 次：降频（改 2 天后再来，不堵队列）+ 强化卡由界面读 leech 渲染。 */
+            g.due = ts + 2 * DAY_MS;
+          }
+          g.weak = true;
+          mark('gcWrong'); unmark('gcCorrect'); unmark('gcAppealed');
+        }
+        if (wasReview) {
+          mark('gcReview');
+          if (ok) { mark('gcReviewOk'); unmark('gcReviewWrong'); }
+          else { mark('gcReviewWrong'); unmark('gcReviewOk'); }
+        }
+        if (kind !== 'review' && kind !== 'weekly') mark('gcLearned');
+      } else if (ev.type === 'cloze_appeal') {
+        if (!ev.w) continue;
+        const w = ev.w;
+        const g = gcInit(st.gongci[w] || (st.gongci[w] = newGongci()));
+        const dg = st.gcDaily[day] || (st.gcDaily[day] = {});
+        const mark = function (name) { (dg[name] || (dg[name] = {}))[w] = 1; };
+        const unmark = function (name) { if (dg[name]) delete dg[name][w]; };
+        if (g.appealPrev) {
+          const p = g.appealPrev;
+          g.step = p.step || 0; g.due = p.due || 0;
+          g.lastResult = p.lastResult || ''; g.lastKind = p.lastKind || '';
+          g.weak = !!p.weak;
+          delete g.appealPrev;
+        }
+        g.known = true; g.weak = false; g.verifiedAt = ts; g.appealedAt = ts; g.lastAt = ts;
+        g.wrongStreak = 0; g.leech = false;
+        mark('gcAppealed'); unmark('gcWrong'); unmark('gcReviewWrong');
+        if (dg.gcReview) mark('gcReviewOk');
+        /* 申诉记为「已验证认识」，与测一测认识同一口径进接触账（一天一次；间隔不推进）。 */
+        gongciCredit(w, ts, day);
+      } else if (ev.type === 'gongci_pause') {
+        const days = clampPauseDays(ev.days);
+        st.gcPauses.push({ ts: ts, fromDay: day, days: days, untilDay: addDaysKey(day, days), resumedAt: 0 });
+      } else if (ev.type === 'gongci_resume') {
+        st.gcPauses.forEach(function (p) {
+          if (p.resumedAt) return;
+          if (p.fromDay <= day && day < p.untilDay) {
+            p.resumedAt = ts;
+            p.days = Math.max(0, dayDiff(p.fromDay, day));
+            p.untilDay = day;
+          }
+        });
       } else if (ev.type === 'gongci_target') {
         const t = Number(ev.to);
         if (Number.isFinite(t)) st.gongciTarget = clampGongciTarget(t);
@@ -277,14 +457,37 @@
     const due = [], grow = [], fresh = [];
     let dueWords = 0;
     const inPool = {};
+    /* 攻词薄弱词：记忆模式各池内对含薄弱词的句子加权优先排序；
+       刷句模式（linear）保持句号顺序不跳句 —— 仅在正文里做橙色下划线标记。 */
+    const weakSet = {};
+    const gcAll = (state && state.gongci) || {};
+    Object.keys(gcAll).forEach(function (w) {
+      if (gongciIsWeak(state, w)) weakSet[String(w).toLowerCase()] = 1;
+    });
+    const weakSentCache = {};
+    const weakCountOfSent = function (i) {
+      if (weakSentCache[i] !== undefined) return weakSentCache[i];
+      const list = wordsOf(i) || [];
+      let c = 0;
+      for (let k = 0; k < list.length; k++) {
+        if (weakSet[String(list[k]).toLowerCase()]) c++;
+      }
+      return (weakSentCache[i] = c);
+    };
     for (let i = 0; i < total; i++) {
       if (!inScope(i)) continue;
       const list = wordsOf(i);
+      const weakN = weakCountOfSent(i);
       for (let j = 0; j < list.length; j++) {
         const w = list[j];
         if (inPool[w]) continue;
         const st = ws[w];
-        if (!st || !(st.reps > 0)) { inPool[w] = 'C'; fresh.push({ w: w, i: i }); continue; }
+        if (!st || !(st.reps > 0)) {
+          inPool[w] = 'C';
+          /* 同一句可能因多个新词进 fresh：同句只保留一条，取首个词槽即可（take 会覆盖同句）。 */
+          fresh.push({ w: w, i: i, weak: weakN });
+          continue;
+        }
         /* 满 12 次的词不再"永不再见"（保温第一期 Task 2）：到点了回 A 池，带 g:1 标记，
            下面按每日配额限量接收。没到点（due 还在 14 天内）的直接跳过 —— 注意
            **不许把它塞进 B 池**：B 池的 take 在配额循环之外，塞进去就等于绕开上限。
@@ -298,16 +501,25 @@
              加进去就重复计数。更要紧的是下面兜底那句靠它判断"今天还有没有正事" ——
              把保温算成正事，等于让兜底绕过配额上限（见 floor 处注释）。 */
           inPool[w] = 'A';
-          due.push({ w: w, i: i, due: st.due || 0, g: 1 });
+          due.push({ w: w, i: i, due: st.due || 0, g: 1, weak: weakN });
           continue;
         }
         if (st.lastContactDay === today) continue;         // 今天已经见过，不重复占位
         inPool[w] = (st.due || 0) <= now ? 'A' : 'B';
-        if (inPool[w] === 'A') { dueWords++; due.push({ w: w, i: i, due: st.due || 0 }); }
-        else grow.push({ w: w, i: i });
+        if (inPool[w] === 'A') { dueWords++; due.push({ w: w, i: i, due: st.due || 0, weak: weakN }); }
+        else grow.push({ w: w, i: i, weak: weakN });
       }
     }
-    due.sort(function (a, b) { return a.due - b.due || a.i - b.i; });
+    /* 加权：同一池内先排含薄弱词的句子，池内原有顺序（到期先后 / 句号）保持不变。 */
+    due.sort(function (a, b) {
+      return ((b.weak ? 1 : 0) - (a.weak ? 1 : 0)) || a.due - b.due || a.i - b.i;
+    });
+    grow.sort(function (a, b) {
+      return ((b.weak ? 1 : 0) - (a.weak ? 1 : 0)) || a.i - b.i;
+    });
+    fresh.sort(function (a, b) {
+      return ((b.weak ? 1 : 0) - (a.weak ? 1 : 0)) || a.i - b.i;
+    });
 
     const chosen = new Map();                              // 句号 → {i, pool, sec}
     let left = budget, droppedA = 0;
@@ -578,39 +790,85 @@
     return Array.from(hits).sort((x, y) => x - y);
   }
 
-  /* ---- 攻词派生：队列、今日口径、到期复习 ---- */
+  /* ---- 攻词派生：队列、今日口径、到期复习、暂停、周测、三档统计 ---- */
   function gongciState(st, w) {
     const g = st && st.gongci && st.gongci[w];
-    return g || newGongci();
+    return g ? gcInit(g) : newGongci();
   }
 
-  /* 到期复习队列：只收「测过且标了不认识、已有挖空结果、到期日 ≤ 今天」的词。
+  /* 暂停 N 天：暂停期间到期整体顺延 N 天，不产生复习债。
+     顺延只作用于暂停开始日（fromDay）及之后排期的词，且该词不是在暂停结束后才排的。 */
+  function gongciPauseState(st, opts) {
+    const o = opts || {};
+    const now = Number.isFinite(o.now) ? o.now : Date.now();
+    const boundary = Number.isInteger(o.boundaryHour) ? o.boundaryHour : 4;
+    const today = dayKey(now, boundary);
+    const pauses = (st && Array.isArray(st.gcPauses)) ? st.gcPauses : [];
+    let active = null;
+    pauses.forEach(function (p) {
+      if (!p) return;
+      if (p.fromDay <= today && today < p.untilDay) {
+        if (!active || String(p.untilDay) > String(active.untilDay)) active = p;
+      }
+    });
+    return {
+      active: !!active,
+      untilDay: active ? active.untilDay : '',
+      untilTs: active ? Date.parse(active.untilDay + 'T12:00:00') : 0,
+      leftDays: active ? Math.max(1, dayDiff(today, active.untilDay)) : 0,
+      pauses: pauses,
+    };
+  }
+
+  function gongciEffectiveDue(st, g, boundary) {
+    if (!g || !g.due) return 0;
+    let due = g.due;
+    const b = Number.isInteger(boundary) ? boundary : 4;
+    const pauses = (st && Array.isArray(st.gcPauses)) ? st.gcPauses : [];
+    const lastDay = g.lastAt ? dayKey(g.lastAt, b) : dayKey(g.due, b);
+    for (let i = 0; i < pauses.length; i++) {
+      const p = pauses[i];
+      if (!p || !p.days) continue;
+      const dueDay = dayKey(due, b);
+      if (dueDay >= p.fromDay && lastDay < p.untilDay) due += p.days * DAY_MS;
+    }
+    return due;
+  }
+
+  /* 到期复习队列（未封顶）：只收「测过且标了不认识、已有挖空结果、顺延后到期日 ≤ 今天」的词。
      日粒度比较（dayKey）而不是毫秒比较：昨晚 22 点答对 1 天后的词，今早 8 点
-     打开就该出现，不该等到晚上 22 点才到期。 */
+     打开就该出现，不该等到晚上 22 点才到期。暂停期间返回空。 */
   function gongciDue(st, opts) {
     const o = opts || {};
     const now = Number.isFinite(o.now) ? o.now : Date.now();
     const boundary = Number.isInteger(o.boundaryHour) ? o.boundaryHour : 4;
     const today = dayKey(now, boundary);
+    if (gongciPauseState(st, { now: now, boundaryHour: boundary }).active) return [];
     const gc = (st && st.gongci) || {};
     const out = [];
     Object.keys(gc).forEach(function (w) {
       const g = gc[w];
       if (!g || !g.screened || g.known || !g.lastResult || !g.due) return;
-      if (dayKey(g.due, boundary) <= today) out.push(w);
+      const due = gongciEffectiveDue(st, g, boundary);
+      if (dayKey(due, boundary) <= today) out.push(w);
     });
     out.sort(function (a, b) {
       const ga = gc[a], gb = gc[b];
-      return (ga.due || 0) - (gb.due || 0) ||
+      return gongciEffectiveDue(st, ga, boundary) - gongciEffectiveDue(st, gb, boundary) ||
              (ga.screenedAt || 0) - (gb.screenedAt || 0) ||
              (a < b ? -1 : a > b ? 1 : 0);
     });
     return out;
   }
 
-  /* 待学（不认识但还没做过挖空）的词：按测出来的先后排。 */
-  function gongciLearn(st) {
+  /* 待学（不认识但还没做过挖空 / 手动加入攻词）的词。
+     opts.stats = { firstToday: {w: ts}, sentCount: {w: n} }：今天首次接触优先、今天出现句数多优先。 */
+  function gongciLearn(st, opts) {
+    const o = opts || {};
     const gc = (st && st.gongci) || {};
+    const stats = o.stats || {};
+    const firstToday = stats.firstToday || {};
+    const sentCount = stats.sentCount || {};
     const out = [];
     Object.keys(gc).forEach(function (w) {
       const g = gc[w];
@@ -618,80 +876,350 @@
     });
     out.sort(function (a, b) {
       const ga = gc[a], gb = gc[b];
+      const fa = firstToday[a] ? 1 : 0, fb = firstToday[b] ? 1 : 0;
+      if (fa !== fb) return fb - fa;
+      const ca = sentCount[a] || 0, cb = sentCount[b] || 0;
+      if (ca !== cb) return cb - ca;
       return (ga.screenedAt || 0) - (gb.screenedAt || 0) ||
              (a < b ? -1 : a > b ? 1 : 0);
     });
     return out;
   }
 
-  /* 测一测候选：调用方给出按章节优先级排好的词表（去重由这里兜底）。
-     剔除：已经测过的（认识/不认识都算）、通读接触满 12 次（进了保温）的词。 */
+  /* 测一测候选：剔除已验证认识、接触满 12 次（保温）、今天已测过、以及今天由到期复习接手的词。
+     已测但未验证（筛选过/答错）的词若出现在今日句子中仍可纳入全量普查。 */
   function gongciScreen(st, opts) {
     const o = opts || {};
+    const now = Number.isFinite(o.now) ? o.now : Date.now();
+    const boundary = Number.isInteger(o.boundaryHour) ? o.boundaryHour : 4;
+    const day = o.day || dayKey(now, boundary);
     const words = Array.isArray(o.words) ? o.words : [];
     const gc = (st && st.gongci) || {};
     const ws = (st && st.words) || {};
+    const dg = (st && st.gcDaily && st.gcDaily[day]) || {};
+    const dueSet = {};
+    (Array.isArray(o.excludeDue) ? o.excludeDue : gongciDue(st, { now: now, boundaryHour: boundary }))
+      .forEach(function (w) { dueSet[w] = 1; });
     const out = [];
     const seen = {};
     for (let i = 0; i < words.length; i++) {
-      const w = words[i];
+      const w = String(words[i] == null ? '' : words[i]).trim().toLowerCase();
       if (!w || seen[w]) continue;
       seen[w] = true;
-      if (gc[w] && gc[w].screened) continue;
+      const g = gc[w];
+      if (g && g.known) continue;
       const slot = ws[w];
       if (slot && (slot.reps || 0) >= MASTER_REPS) continue;
+      if ((dg.gcKnown && dg.gcKnown[w]) || (dg.gcUnknown && dg.gcUnknown[w]) ||
+          (dg.gcAppealed && dg.gcAppealed[w]) || (dg.gcReview && dg.gcReview[w])) continue;
+      if (dueSet[w]) continue;
       out.push(w);
     }
     return out;
   }
 
   function gongciNextDue(st, opts) {
-    const now = Number.isFinite(opts && opts.now) ? opts.now : Date.now();
+    const o = opts || {};
+    const now = Number.isFinite(o.now) ? o.now : Date.now();
+    const boundary = Number.isInteger(o.boundaryHour) ? o.boundaryHour : 4;
+    const today = dayKey(now, boundary);
     const gc = (st && st.gongci) || {};
     let min = 0;
     Object.keys(gc).forEach(function (w) {
       const g = gc[w];
       if (!g || !g.screened || g.known || !g.lastResult || !g.due) return;
-      if (!min || g.due < min) min = g.due;
+      const due = gongciEffectiveDue(st, g, boundary);
+      if (dayKey(due, boundary) <= today) return;
+      if (!min || due < min) min = due;
     });
     return min;
   }
 
+  /* 词汇三档（互斥，且 passed + verified + weak === total）：
+     verified = 已验证认识；weak = 当前薄弱（不认识/答错/强化中）；passed = 其余（含未接触与已过完未验证）。 */
+  function gongciTiers(st, allWords) {
+    const list = Array.isArray(allWords) ? allWords : [];
+    const ws = (st && st.words) || {};
+    let passed = 0, verified = 0, weak = 0, passedTouched = 0, untouched = 0;
+    const seen = {};
+    for (let i = 0; i < list.length; i++) {
+      const w = String(list[i] == null ? '' : list[i]).trim().toLowerCase();
+      if (!w || seen[w]) continue;
+      seen[w] = true;
+      const g = st && st.gongci && st.gongci[w];
+      if (gongciIsWeak(st, w)) { weak++; continue; }
+      if (g && g.known) { verified++; continue; }
+      passed++;
+      if (ws[w] && (ws[w].reps || 0) > 0) passedTouched++; else untouched++;
+    }
+    return { total: passed + verified + weak, passed: passed, verified: verified, weak: weak,
+             passedTouched: passedTouched, untouched: untouched };
+  }
+
+  function gcHash32(str) {
+    let h = 2166136261;
+    const s = String(str || '');
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    /* FNV-1a 低位对连续词表有偏（实测 20% 命中），做一轮 murmur3 雪崩混合再取模。 */
+    h ^= h >>> 16; h = Math.imul(h, 2246822507);
+    h ^= h >>> 13; h = Math.imul(h, 3266489909);
+    h ^= h >>> 16;
+    return h >>> 0;
+  }
+
+  /* 认识的词 10% 当场挖空抽查：按 日|词 确定性取模，同一天两台设备抽到同一批。 */
+  function gongciSpotSelected(word, day) {
+    return gcHash32(String(day || '') + '|' + String(word || '').toLowerCase()) % 10 === 0;
+  }
+
+  /* 周留存复测：每周最多抽 20 个 7 天前攻过的词（7天前做过挖空、未到已验证认识），
+     只作留存度量，事件 kind='weekly' 不改间隔/不碰接触账。 */
+  function gongciWeekly(st, opts) {
+    const o = opts || {};
+    const now = Number.isFinite(o.now) ? o.now : Date.now();
+    const boundary = Number.isInteger(o.boundaryHour) ? o.boundaryHour : 4;
+    const day = dayKey(now, boundary);
+    const wk = weekKey(day);
+    const bucket = (st && st.gcWeekly && st.gcWeekly[wk]) || {};
+    const done = Object.keys(bucket).length;
+    const remain = Math.max(0, GC_WEEKLY_SIZE - done);
+    if (!remain) return [];
+    const gc = (st && st.gongci) || {};
+    const cands = [];
+    Object.keys(gc).forEach(function (w) {
+      const g = gc[w];
+      if (!g || !g.screened || g.known) return;
+      if (bucket[w] !== undefined) return;
+      const at = g.gradedAt || 0;
+      if (!at) return;
+      const d = dayKey(at, boundary);
+      if (dayDiff(d, day) >= 7) cands.push(w);
+    });
+    cands.sort(function (a, b) {
+      const ha = gcHash32(wk + '|' + a), hb = gcHash32(wk + '|' + b);
+      return ha - hb || (a < b ? -1 : a > b ? 1 : 0);
+    });
+    return cands.slice(0, remain);
+  }
+
   /* 今日攻词口径唯一出口（界面所有数字都从这里取）：
-     - reviewTotal = 今天还剩的到期词 + 今天已复习过的词（按词去重）
-     - unknown = 今天测出来「不认识」的词数（新词进度 n / target）
-     - correct/wrong = 今天挖空判过的词数（按词去重）
-     - due/learn/screen = 当前三个队列 */
+     - 今日词表 = 今天实际读完句子的全部目标词（contact 事件句号集合按句序去重）
+     - 全量 N = 实测 A + 跳过 B（B 分已认识 / 保温中 / 到期顺延）
+     - 真认识率 = 实测中认识数 / 实测数（分母不含跳过，UI 需注明）
+     - reviewQueue 受每日 30 封顶，超出进入 reviewDeferred 顺延并明示
+     - learnQueue 受每日 40 负荷闸，超出进入 learnDeferred 顺延并明示 */
   function gongciToday(st, opts) {
     const o = opts || {};
     const now = Number.isFinite(o.now) ? o.now : Date.now();
     const boundary = Number.isInteger(o.boundaryHour) ? o.boundaryHour : 4;
     const today = dayKey(now, boundary);
     const dg = (st && st.gcDaily && st.gcDaily[today]) || {};
+    const gc = (st && st.gongci) || {};
+    const ws = (st && st.words) || {};
     const count = function (m) { return m ? Object.keys(m).length : 0; };
-    const due = gongciDue(st, { now: now, boundaryHour: boundary });
-    const learn = gongciLearn(st);
-    const screen = gongciScreen(st, { words: o.words || [] });
-    const known = count(dg.gcKnown);
-    const unknown = count(dg.gcUnknown);
-    const reviewDone = count(dg.gcReview);
-    const target = clampGongciTarget(o.target != null ? o.target : (st && st.gongciTarget));
+    const keysSet = function (m) { const s = {}; if (m) Object.keys(m).forEach(function (w) { s[w] = 1; }); return s; };
+
+    /* 今日句号集合（当天实际完成通读的 contact 事件，多次/混合模式均合并去重）。 */
+    const dayMap = (st && st.daySentIds && st.daySentIds[today]) || {};
+    const sentIds = Object.keys(dayMap).map(function (x) { return Number(x); })
+      .filter(function (n) { return Number.isFinite(n); }).sort(function (a, b) { return a - b; });
+    const todayWords = [];
+    const wordFirst = {};
+    const wordSentCount = {};
+    const seenW = {};
+    if (typeof o.wordsOf === 'function' && sentIds.length) {
+      sentIds.forEach(function (s) {
+        const list = o.wordsOf(s) || [];
+        const ts = Number(dayMap[String(s)]) || 0;
+        const localSeen = {};
+        list.forEach(function (raw) {
+          const w = String(raw == null ? '' : raw).trim().toLowerCase();
+          if (!w) return;
+          if (!(w in wordFirst) || (ts && ts < wordFirst[w])) wordFirst[w] = ts;
+          if (!localSeen[w]) { localSeen[w] = 1; wordSentCount[w] = (wordSentCount[w] || 0) + 1; }
+          if (!seenW[w]) { seenW[w] = 1; todayWords.push(w); }
+        });
+      });
+    } else if (Array.isArray(o.words)) {
+      /* 兼容旧调用/单测：没有 contact 句号时直接把 words 当作候选词表。 */
+      o.words.forEach(function (raw) {
+        const w = String(raw == null ? '' : raw).trim().toLowerCase();
+        if (!w || seenW[w]) return;
+        seenW[w] = 1; todayWords.push(w);
+        wordFirst[w] = 0; wordSentCount[w] = 1;
+      });
+    }
+    const todaySet = seenW;
+
+    const freshKnown = keysSet(dg.gcKnown);
+    const freshUnknown = keysSet(dg.gcUnknown);
+    const appealed = keysSet(dg.gcAppealed);
+    const reviewed = keysSet(dg.gcReview);
+    const reviewOk = keysSet(dg.gcReviewOk);
+    const reviewWrong = keysSet(dg.gcReviewWrong);
+
+    /* 到期复习（每日封顶 30）。 */
+    const dueAll = gongciDue(st, { now: now, boundaryHour: boundary });
+    const reviewDoneWords = Object.keys(reviewed);
+    const reviewDone = reviewDoneWords.length;
+    const reviewAllow = Math.max(0, GC_REVIEW_CAP - reviewDone);
+    const reviewQueue = dueAll.slice(0, reviewAllow);
+    const dueDeferredList = dueAll.slice(reviewAllow);
+    const dueDeferredSet = {};
+    dueDeferredList.forEach(function (w) { dueDeferredSet[w] = 1; });
+    const dueAllSet = {};
+    dueAll.forEach(function (w) { dueAllSet[w] = 1; });
+
+    const paused = gongciPauseState(st, { now: now, boundaryHour: boundary });
+    const skippedKnown = [], skippedBaowen = [], skippedDeferred = [];
+    const screenPending = [];
+    const testedWords = [];
+    const screenKnownList = [], screenUnknownList = [];
+    todayWords.forEach(function (w) {
+      const g = gc[w];
+      const reps = (ws[w] && ws[w].reps) || 0;
+      let tested = !!(freshKnown[w] || freshUnknown[w] || appealed[w] || reviewed[w]);
+      if (!tested) {
+        if (g && g.known) { skippedKnown.push(w); return; }
+        if (reps >= MASTER_REPS) { skippedBaowen.push(w); return; }
+        if (dueAllSet[w]) {
+          if (dueDeferredSet[w]) skippedDeferred.push(w);
+          /* 否则它是今天待复习的到期词，由复习轮接手（不入测一测待测，也不跳过）。 */
+          return;
+        }
+        screenPending.push(w);
+      } else {
+        testedWords.push(w);
+        let isKnown = false;
+        if (appealed[w]) isKnown = true;
+        else if (freshKnown[w]) isKnown = true;
+        else if (freshUnknown[w]) isKnown = false;
+        else if (reviewOk[w]) isKnown = true;
+        else if (reviewWrong[w]) isKnown = false;
+        if (isKnown) screenKnownList.push(w); else screenUnknownList.push(w);
+      }
+    });
+
+    /* 待学队列：不认识且未做过挖空；今天首次接触优先、今日出现句数多优先；每日 40 负荷闸。 */
+    const wordStats = { firstToday: wordFirst, sentCount: wordSentCount };
+    const learnAll = gongciLearn(st, { stats: wordStats });
+    const learnDone = count(dg.gcLearned);
+    const learnAllow = Math.max(0, GC_LEARN_CAP - learnDone);
+    const learnQueue = learnAll.slice(0, learnAllow);
+    const learnDeferredList = learnAll.slice(learnAllow);
+
+    /* 历史已过完未验证（所有已接触 ≥1 次但从未攻词，排除今日词）。 */
+    const allWordsSeen = {};
+    const historyUnverified = [];
+    const allWords = [];
+    const pushAll = function (arr) {
+      (arr || []).forEach(function (raw) {
+        const w = String(raw == null ? '' : raw).trim().toLowerCase();
+        if (!w || allWordsSeen[w]) return;
+        allWordsSeen[w] = 1; allWords.push(w);
+      });
+    };
+    if (Array.isArray(o.allWords)) pushAll(o.allWords);
+    else if (Array.isArray(o.words)) pushAll(o.words);
+    else pushAll(Object.keys(ws));
+    allWords.forEach(function (w) {
+      if (todaySet[w]) return;
+      const slot = ws[w];
+      const g = gc[w];
+      if (slot && (slot.reps || 0) >= 1 && !(g && g.screened)) historyUnverified.push(w);
+    });
+    historyUnverified.sort(function (a, b) {
+      return ((ws[b] && ws[b].reps) || 0) - ((ws[a] && ws[a].reps) || 0) ||
+             (a < b ? -1 : a > b ? 1 : 0);
+    });
+
+    const lastScreenAt = Number(dg.gcLastScreenAt) || 0;
+    const screenAdded = lastScreenAt > 0 ? screenPending.filter(function (w) {
+      return (wordFirst[w] || 0) > lastScreenAt;
+    }).length : 0;
+
+    const tiers = gongciTiers(st, allWords);
+    const weakCount = tiers.weak;
+    const testedCount = testedWords.length;
+    const knownCount = screenKnownList.length;
+    const unknownCount = screenUnknownList.length;
+    const trueRate = testedCount > 0 ? knownCount / testedCount : null;
+
+    /* 明日到期（按暂停顺延后的到期日算）。 */
+    const tomorrow = addDaysKey(today, 1);
+    let dueTomorrow = 0;
+    Object.keys(gc).forEach(function (w) {
+      const g = gc[w];
+      if (!g || !g.screened || g.known || !g.lastResult || !g.due) return;
+      const eff = gongciEffectiveDue(st, g, boundary);
+      if (dayKey(eff, boundary) === tomorrow) dueTomorrow++;
+    });
+
+    const reviewDeferred = dueDeferredList.length;
+    const reviewTotal = reviewDone + reviewQueue.length;
     return {
-      day: today, target: target,
-      screened: known + unknown, known: known, unknown: unknown,
-      correct: count(dg.gcCorrect), wrong: count(dg.gcWrong),
-      due: due, reviewDue: due.length, reviewDone: reviewDone,
-      reviewTotal: due.length + reviewDone,
-      learn: learn, screen: screen,
-      nextDue: gongciNextDue(st, { now: now }),
+      day: today,
+      paused: paused.active,
+      pauseUntilDay: paused.untilDay,
+      pauseLeftDays: paused.leftDays,
+      pauseUntil: paused.untilTs,
+      sentencesDone: sentIds.length,
+      todayWords: todayWords,
+      totalWords: todayWords.length,
+      screenAll: todayWords.length,
+      screened: testedCount,
+      screenTested: testedWords,
+      screenTestedCount: testedCount,
+      screenKnown: screenKnownList,
+      screenUnknown: screenUnknownList,
+      screenKnownCount: knownCount,
+      screenUnknownCount: unknownCount,
+      known: knownCount,
+      unknown: unknownCount,
+      correct: count(dg.gcCorrect),
+      wrong: count(dg.gcWrong),
+      screenPending: screenPending,
+      screen: screenPending,
+      screenAdded: screenAdded,
+      skippedKnown: skippedKnown,
+      skippedBaowen: skippedBaowen,
+      skippedDeferred: skippedDeferred,
+      skippedCount: skippedKnown.length + skippedBaowen.length + skippedDeferred.length,
+      recognitionRate: trueRate,
+      trueRate: trueRate,
+      reviewAllDue: dueAll.length,
+      reviewQueue: reviewQueue,
+      due: reviewQueue,
+      reviewDue: reviewQueue.length,
+      reviewDone: reviewDone,
+      reviewTotal: reviewTotal,
+      reviewDeferred: reviewDeferred,
+      reviewDeferredWords: dueDeferredList,
+      learnAll: learnAll,
+      learnQueue: learnQueue,
+      learn: learnQueue,
+      learnDone: learnDone,
+      learnDeferred: learnDeferredList.length,
+      learnDeferredWords: learnDeferredList,
+      learnTotal: learnDone + learnAll.length,
+      historyUnverified: historyUnverified,
+      historyUnverifiedCount: historyUnverified.length,
+      weakCount: weakCount,
+      tiers: tiers,
+      dueTomorrow: dueTomorrow,
+      nextDue: gongciNextDue(st, { now: now, boundaryHour: boundary }),
+      target: clampGongciTarget(o.target != null ? o.target : (st && st.gongciTarget)),
+      wordFirst: wordFirst,
+      wordSentCount: wordSentCount,
     };
   }
 
-  /* 今天是否已经收工：到期复习清空、没有待学词、且新词已攒够目标（或候选已测完）。 */
+  /* 今天是否已经收工：未暂停、到期复习清空、测一测无待测、待学队列清空。
+     到期顺延 / 不认识 >40 的顺延词不进今天队列，收工态在完成页单独明示。 */
   function gongciIsDone(st, opts) {
     const t = gongciToday(st, opts);
-    return t.reviewDue === 0 && t.learn.length === 0 &&
-           (t.unknown >= t.target || t.screen.length === 0);
+    if (t.paused) return false;
+    return t.reviewDue === 0 && t.screenPending.length === 0 && t.learnQueue.length === 0;
   }
 
   /* ---- 挖空与拼写判定（纯函数） ---- */
@@ -776,6 +1304,179 @@
     return String(s == null ? '' : s).trim().toLowerCase();
   }
 
+  /* 原句挖空：用今日读到的原句（含 [[词:形式]] 标记）把目标词（全部出现）替换为 ______。
+     返回 clean source（朗读用）、实际词形 form/forms、中文译文 zh。 */
+  function gongciCleanSentence(raw) {
+    return String(raw || '').replace(/\[\[([^\]:]+):([^\]]+)\]\]/g, function (_, k, f) { return f; });
+  }
+
+  function gongciClozeSentence(word, raw, zh) {
+    const w = normSpelling(word);
+    const s = String(raw || '');
+    if (!w || !s) return null;
+    const rx = /\[\[([^\]:]+):([^\]]+)\]\]/g;
+    let m, last = 0, text = '', clean = '', forms = [], matched = false;
+    while ((m = rx.exec(s))) {
+      clean += s.slice(last, m.index) + m[2];
+      text += s.slice(last, m.index);
+      if (m[1].trim().toLowerCase() === w) {
+        text += '______';
+        forms.push(m[2]);
+        matched = true;
+      } else {
+        text += m[2];
+      }
+      last = m.index + m[0].length;
+    }
+    clean += s.slice(last);
+    text += s.slice(last);
+    if (!matched) return null;
+    return {
+      mode: 'cloze', text: text, source: clean, matched: forms[0] || '',
+      form: forms[0] || '', forms: forms, zh: zh || '',
+    };
+  }
+
+  const SPELLING_PAIRS = [
+    ['centre', 'center'], ['centres', 'centers'], ['centred', 'centered'], ['centring', 'centering'],
+    ['metre', 'meter'], ['metres', 'meters'], ['litre', 'liter'], ['litres', 'liters'],
+    ['theatre', 'theater'], ['theatres', 'theaters'], ['fibre', 'fiber'], ['fibres', 'fibers'],
+    ['calibre', 'caliber'], ['sombre', 'somber'], ['spectre', 'specter'], ['lustre', 'luster'],
+    ['meagre', 'meager'], ['ochre', 'ocher'], ['manoeuvre', 'maneuver'],
+    ['manoeuvres', 'maneuvers'], ['manoeuvred', 'maneuvered'], ['manoeuvring', 'maneuvering'],
+    ['defence', 'defense'], ['defences', 'defenses'], ['offence', 'offense'], ['offences', 'offenses'],
+    ['licence', 'license'], ['licences', 'licenses'], ['pretence', 'pretense'],
+    ['practise', 'practice'], ['practises', 'practices'], ['practised', 'practiced'], ['practising', 'practicing'],
+    ['catalogue', 'catalog'], ['catalogues', 'catalogs'], ['dialogue', 'dialog'], ['dialogues', 'dialogs'],
+    ['analogue', 'analog'], ['analogues', 'analogs'], ['monologue', 'monolog'], ['monologues', 'monologs'],
+    ['programme', 'program'], ['programmes', 'programs'], ['kilogramme', 'kilogram'], ['kilogrammes', 'kilograms'],
+    ['connexion', 'connection'], ['connexions', 'connections'],
+    ['travelling', 'traveling'], ['travelled', 'traveled'], ['traveller', 'traveler'], ['travellers', 'travelers'],
+    ['cancelling', 'canceling'], ['cancelled', 'canceled'],
+    ['labelling', 'labeling'], ['labelled', 'labeled'],
+    ['modelling', 'modeling'], ['modelled', 'modeled'],
+    ['fuelling', 'fueling'], ['fuelled', 'fueled'],
+    ['levelling', 'leveling'], ['levelled', 'leveled'],
+    ['counselling', 'counseling'], ['counselled', 'counseled'],
+    ['jewellery', 'jewelry'], ['fulfil', 'fulfill'], ['fulfilment', 'fulfillment'],
+    ['enrol', 'enroll'], ['enrolment', 'enrollment'],
+    ['skilful', 'skillful'], ['wilful', 'willful'], ['marvellous', 'marvelous'],
+    ['quarrelling', 'quarreling'], ['quarrelled', 'quarreled'],
+    ['mould', 'mold'], ['moulds', 'molds'], ['moulded', 'molded'], ['moulding', 'molding'],
+    ['smoulder', 'smolder'], ['smoulders', 'smolders'],
+    ['plough', 'plow'], ['ploughs', 'plows'], ['ploughed', 'plowed'], ['ploughing', 'plowing'],
+    ['grey', 'gray'], ['tyre', 'tire'], ['tyres', 'tires'], ['kerb', 'curb'], ['cheque', 'check'],
+    ['cheques', 'checks'], ['draught', 'draft'], ['gaol', 'jail'], ['sceptic', 'skeptic'],
+    ['sceptical', 'skeptical'], ['scepticism', 'skepticism'], ['aluminium', 'aluminum'],
+    ['encyclopaedia', 'encyclopedia'], ['archaeology', 'archeology'], ['paediatric', 'pediatric'],
+    ['mediaeval', 'medieval'], ['diarrhoea', 'diarrhea'], ['oestrogen', 'estrogen'],
+    ['sizeable', 'sizable'], ['judgement', 'judgment'], ['acknowledgement', 'acknowledgment'],
+    ['ageing', 'aging'], ['storey', 'story'], ['storeys', 'stories'], ['axe', 'ax'],
+    ['disc', 'disk'],
+    ['programme', 'program'],
+  ];
+  const SPELLING_MAP = {};
+  function gcAddVariantPair(a, b) {
+    const x = normSpelling(a), y = normSpelling(b);
+    if (!x || !y || x === y) return;
+    (SPELLING_MAP[x] || (SPELLING_MAP[x] = {}))[y] = 1;
+    (SPELLING_MAP[y] || (SPELLING_MAP[y] = {}))[x] = 1;
+  }
+  SPELLING_PAIRS.forEach(function (p) { gcAddVariantPair(p[0], p[1]); });
+  (function buildSpellingGroups() {
+    const groups = [
+      ['realis', 'realiz'], ['organis', 'organiz'], ['recognis', 'recogniz'],
+      ['analys', 'analyz'], ['apologis', 'apologiz'], ['criticis', 'criticiz'],
+      ['emphasis', 'emphasiz'], ['memoris', 'memoriz'], ['summaris', 'summariz'],
+      ['specialis', 'specializ'], ['standardis', 'standardiz'], ['visualis', 'visualiz'],
+      ['industrialis', 'industrializ'], ['globalis', 'globaliz'], ['privatis', 'privatiz'],
+      ['minimis', 'minimiz'], ['maximis', 'maximiz'], ['prioritis', 'prioritiz'],
+      ['categoris', 'categoriz'], ['characteris', 'characteriz'], ['centralis', 'centraliz'],
+      ['localis', 'localiz'], ['modernis', 'moderniz'], ['normalis', 'normaliz'],
+      ['optimis', 'optimiz'], ['authoris', 'authoriz'], ['civilis', 'civiliz'],
+      ['colonis', 'coloniz'], ['dramatis', 'dramatiz'], ['energis', 'energiz'],
+      ['fertilis', 'fertiliz'], ['formalis', 'formaliz'], ['harmonis', 'harmoniz'],
+      ['humanis', 'humaniz'], ['legalis', 'legaliz'], ['mobilis', 'mobiliz'],
+      ['nationalis', 'nationaliz'], ['neutralis', 'neutraliz'], ['popularis', 'populariz'],
+      ['publicis', 'publiciz'], ['rationalis', 'rationaliz'], ['stabilis', 'stabiliz'],
+      ['subsidis', 'subsidiz'], ['symbolis', 'symboliz'], ['sympathis', 'sympathiz'],
+      ['theoris', 'theoriz'], ['urbanis', 'urbaniz'], ['utilis', 'utiliz'],
+      ['catalys', 'catalyz'], ['paralys', 'paralyz'],
+    ];
+    const sufs = ['e', 'es', 'ed', 'ing', 'er', 'ers', 'ation', 'ations', 'able', 'ables', 'ability', 'abilities'];
+    groups.forEach(function (g) {
+      sufs.forEach(function (suf) { gcAddVariantPair(g[0] + suf, g[1] + suf); });
+    });
+    const ourGroups = [
+      ['colour', 'color', ['', 's', 'ed', 'ing', 'ful', 'fully', 'less']],
+      ['favour', 'favor', ['', 's', 'ed', 'ing', 'able', 'ite', 'ites', 'ably', 'able']],
+      ['behaviour', 'behavior', ['', 's', 'al', 'ally', 'ist', 'ists']],
+      ['honour', 'honor', ['', 's', 'ed', 'ing', 'able', 'ary', 'aries']],
+      ['labour', 'labor', ['', 's', 'ed', 'ing', 'er', 'ers']],
+      ['neighbour', 'neighbor', ['', 's', 'ed', 'ing', 'hood', 'hoods', 'ly']],
+      ['humour', 'humor', ['', 's', 'ed', 'ing', 'ous']],
+      ['rumour', 'rumor', ['', 's', 'ed', 'ing']],
+      ['flavour', 'flavor', ['', 's', 'ed', 'ing', 'ful']],
+      ['harbour', 'harbor', ['', 's', 'ed', 'ing']],
+      ['vapour', 'vapor', ['', 's']],
+      ['endeavour', 'endeavor', ['', 's', 'ed', 'ing']],
+      ['savour', 'savor', ['', 's', 'ed', 'ing', 'y']],
+      ['valour', 'valor', ['', 's']],
+      ['armour', 'armor', ['', 's', 'ed']],
+      ['odour', 'odor', ['', 's', 'less']],
+      ['parlour', 'parlor', ['', 's']],
+      ['glamour', 'glamor', ['', 's', 'ous']],
+      ['tumour', 'tumor', ['', 's']],
+    ];
+    ourGroups.forEach(function (g) {
+      g[2].forEach(function (suf) { gcAddVariantPair(g[0] + suf, g[1] + suf); });
+    });
+  })();
+
+  /* 英美拼写变体：返回包含自身的全部等价拼写。 */
+  function spellingVariants(word) {
+    const base = normSpelling(word);
+    if (!base) return [];
+    const out = { };
+    out[base] = 1;
+    const map = SPELLING_MAP[base];
+    if (map) Object.keys(map).forEach(function (v) { out[v] = 1; });
+    return Object.keys(out);
+  }
+
+  function gcCompactSpell(s) {
+    return normSpelling(s).replace(/[\s-]+/g, '');
+  }
+
+  /* 原句挖空判分：接受原形 + 原句实际词形 + 英美拼写变体；连字符/空格等价；大小写/首尾空格忽略。
+     close=编辑距离 1（只提示不放行）。 */
+  function gongciCheckWord(word, form, input) {
+    const raw = normSpelling(input);
+    if (!raw) return { ok: false, empty: true, close: false };
+    const bases = [];
+    if (word) bases.push(word);
+    if (Array.isArray(form)) form.forEach(function (f) { if (f) bases.push(f); });
+    else if (form) bases.push(form);
+    const cands = {};
+    bases.forEach(function (b) {
+      spellingVariants(b).forEach(function (v) { cands[v] = 1; });
+    });
+    const rawCompact = gcCompactSpell(raw);
+    const keys = Object.keys(cands);
+    for (let i = 0; i < keys.length; i++) {
+      const c = keys[i];
+      if (raw === c || rawCompact === gcCompactSpell(c)) {
+        return { ok: true, empty: false, close: false };
+      }
+    }
+    for (let i = 0; i < keys.length; i++) {
+      if (oneEditApart(gcCompactSpell(keys[i]), rawCompact)) {
+        return { ok: false, empty: false, close: true };
+      }
+    }
+    return { ok: false, empty: false, close: false };
+  }
+
   /* 编辑距离恰好为 1（增/删/替一个字符）—— 用来给「拼写差一点，再试一次」提示，
      不会放行，只让用户再试一次。 */
   function oneEditApart(a, b) {
@@ -815,13 +1516,17 @@
     DAY_MS, WORD_INTERVALS, GRADUATED_INTERVALS, MASTER_REPS,
     BAOWEN_CAP_SENTS, BAOWEN_MIN_MINUTES, resolveBaowenCap,
     GC_INTERVALS, GC_TARGET_DEFAULT, GC_TARGET_MIN, GC_TARGET_MAX,
-    dayKey, dayDiff, wordInterval, emptyState,
+    GC_REVIEW_CAP, GC_LEARN_CAP, GC_WEEKLY_SIZE, GC_PAUSE_MAX_DAYS,
+    dayKey, dayDiff, addDaysKey, weekKey, wordInterval, emptyState,
     eventId, mkContact, newWord, replay, wordState,
     assemble, migrate,
     countPassed, estimateDays,
     articleScope, wordArticle,
-    clampGongciTarget, newGongci, gongciState, gongciAdvance,
+    clampGongciTarget, clampPauseDays, newGongci, gongciState, gongciAdvance,
+    gongciIsWeak, gongciPauseState, gongciEffectiveDue,
     gongciDue, gongciLearn, gongciScreen, gongciNextDue, gongciToday, gongciIsDone,
-    wordForms, gongciCloze, gongciCheck,
+    gongciTiers, gongciWeekly, gongciSpotSelected,
+    wordForms, gongciClozeSentence, gongciCleanSentence,
+    spellingVariants, gongciCheckWord, gongciCloze, gongciCheck,
   };
 })();
