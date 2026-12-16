@@ -23,8 +23,8 @@ async function stubData(page: import('@playwright/test').Page, payloads: Record<
   }
 }
 
-const NAV_ICONS = ['ri-home-5-line', 'ri-headphone-line', 'ri-book-2-line', 'ri-links-line', 'ri-bar-chart-2-line'];
-const NAV_ICONS_FILL = ['ri-home-5-fill', 'ri-headphone-fill', 'ri-book-2-fill', 'ri-links-fill', 'ri-bar-chart-2-fill'];
+const NAV_ICONS = ['ri-home-5-line', 'ri-sword-line', 'ri-headphone-line', 'ri-book-2-line', 'ri-links-line', 'ri-bar-chart-2-line'];
+const NAV_ICONS_FILL = ['ri-home-5-fill', 'ri-sword-fill', 'ri-headphone-fill', 'ri-book-2-fill', 'ri-links-fill', 'ri-bar-chart-2-fill'];
 
 test.describe('3.0 图标源（remixicon 4.5.0 · 本地自托管）', () => {
   test('源码级：只引用本地 vendor 那份，页面里没有远端图标源', () => {
@@ -51,9 +51,9 @@ test.describe('3.0 图标源（remixicon 4.5.0 · 本地自托管）', () => {
     const href = await page.locator('link[rel="stylesheet"][href*="remixicon"]').getAttribute('href');
     expect(href, '图标样式表应指向本地 vendor').toContain('vendor/remixicon/remixicon.css');
 
-    // 四个导航项各一对图标（线性 + 面性，2026-09-26 用户：默认线性、选中面性）
+    // 六个导航项各一对图标（线性 + 面性，2026-09-26 用户：默认线性、选中面性）
     const items = page.locator('.sidenav .nav-item');
-    await expect(items).toHaveCount(5);
+    await expect(items).toHaveCount(6);
     for (let i = 0; i < NAV_ICONS.length; i++) {
       const item = items.nth(i);
       await expect(item.locator(`i.${NAV_ICONS[i]}`), `第 ${i + 1} 个导航项的线性图标`).toHaveCount(1);
@@ -85,8 +85,8 @@ test.describe('3.0 图标源（remixicon 4.5.0 · 本地自托管）', () => {
     // 给出清晰红灯，不是缩短等待。源级锁在同文件第一条。
     await page.waitForFunction(() => {
       const els = document.querySelectorAll('.sidenav .nav-item i, .sidenav .me-card i');
-      /* 5 个导航项 × 2 + 「我的」× 2（线性 + 面性）= 12（2026-10-17 加词伙表） */
-      if (els.length !== 12) return false;
+      /* 6 个导航项 × 2 + 「我的」× 2（线性 + 面性）= 14（2026-12-15 加攻词） */
+      if (els.length !== 14) return false;
       return Array.from(els).every((el) => {
         const c = getComputedStyle(el, '::before').content;
         return !!c && c !== 'none' && c !== 'normal';

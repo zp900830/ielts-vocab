@@ -5,7 +5,7 @@
    #/story 是 2026-10-10 加的**二级页**（六篇故事脉络，入口在「我的」里）：不进侧栏导航、
    可深链，页内「返回首页」回 #/home，选中态不落在任何 nav-item 上。 */
 (function () {
-  const ROUTES = ['home', 'stats', 'words', 'collocations', 'listen', 'me', 'story'];
+  const ROUTES = ['home', 'gongci', 'stats', 'words', 'collocations', 'listen', 'me', 'story'];
   /* refine3 ⑦：「正在载入…」占位统一出口。薄荷绿三点轻脉冲（纯 CSS，见 index.html 的 .iel-loading），
      尊重 prefers-reduced-motion；role=status 让读屏知道在加载，而不是一片空白。 */
   function loadingHtml() {
@@ -70,6 +70,10 @@
     // 离开随身听 → 播放不中断，交给右下角悬浮球继续控制（照搬主站 switchView 的口径）。
     // 只有「从没起播过」才会真正收掉随身听上下文（listenLeave 内部判断）。
     if (cur !== 'listen') { try { if (typeof TASK !== 'undefined' && TASK.listenLeave) TASK.listenLeave(); } catch (e) {} }
+    // 离开攻词页：会话态（当前输入/本轮批次）清掉，下次从账本现算重新开始；事件都在 events[] 里不丢。
+    if (cur !== 'gongci' && window.APP3 && window.APP3.gongciResetSession) {
+      try { window.APP3.gongciResetSession(); } catch (e) {}
+    }
     // 离开随身听路由：单词卡悬浮层全部收视觉（不写 prefs，回来按 prefs 恢复；播放本身不中断）
     if (cur !== 'listen') { try { hideListenCards(); } catch (e) {} }
     if (cur !== 'home') _hlArticle = null;
@@ -100,6 +104,8 @@
     }
     if (cur === 'home' && window.APP3 && window.APP3.renderHome) return window.APP3.renderHome(view);
     if (cur === 'home') { view.innerHTML = loadingHtml(); return; }
+    if (cur === 'gongci' && window.APP3 && window.APP3.renderGongci) return window.APP3.renderGongci(view);
+    if (cur === 'gongci') { view.innerHTML = loadingHtml(); return; }
     if (cur === 'stats' && window.APP3 && window.APP3.renderStats) return window.APP3.renderStats(view);
     if (cur === 'stats') { view.innerHTML = loadingHtml(); return; }
     if (cur === 'words' && window.APP3 && window.APP3.renderWords) return window.APP3.renderWords(view);
@@ -245,7 +251,22 @@
         </button>
       </article>`;
     }).join('');
-    view.innerHTML = `<h1 class="pg-title">首页</h1><div class="home-banner" id="homeBanner"></div><div class="art-grid">${cards}</div>`;
+    const gcT = gcTodayInfo();
+    const gcDone = gcIsDone(gcT);
+    const gcEntry = `<section class="gc-entry" id="gcEntry" aria-label="攻词模式入口">
+      <div class="gc-e-main">
+        <div class="gc-e-title"><i class="ri-sword-line" aria-hidden="true"></i>攻词模式</div>
+        <div class="gc-e-sub">${gcDone ? '今日已收工，明天再来复习' : '先测后学，只攻不会的词，打字拼写检验记忆'}</div>
+        <div class="gc-e-nums">
+          <span class="gc-pill" data-gc-home-review>今日复习 ${gcT ? gcT.reviewDone : 0}/${gcT ? gcT.reviewTotal : 0}</span>
+          <span class="gc-pill" data-gc-home-new>新词 ${gcT ? gcT.unknown : 0}/${gcT ? gcT.target : 15}</span>
+        </div>
+      </div>
+      <button class="gc-e-go" id="gcOpen" type="button"><i class="ri-sword-line" aria-hidden="true"></i>${gcDone ? '查看今日' : ((gcT && (gcT.unknown > 0 || gcT.reviewDone > 0)) ? '继续攻词' : '开始攻词')}</button>
+    </section>`;
+    view.innerHTML = `<h1 class="pg-title">首页</h1><div class="home-banner" id="homeBanner"></div>${gcEntry}<div class="art-grid">${cards}</div>`;
+    const gcOpenBtn = document.getElementById('gcOpen');
+    if (gcOpenBtn) gcOpenBtn.addEventListener('click', () => { location.hash = '#/gongci'; });
     // ⚠️ renderBanner 由 Task 4 定义；只跑 Task 3 时它还不存在 —— 必须守卫。
     if (window.APP3.renderBanner) window.APP3.renderBanner(document.getElementById('homeBanner'));
     // §5.4：数据页点了文章小卡 → 回首页把对应卡片高亮一下（不新开屏）。
@@ -258,6 +279,513 @@
     }
   }
   window.APP3 = Object.assign(window.APP3 || {}, { renderHome, articleStat });
+
+  /* ===================== 攻词模式（2026-12-15） =====================
+     与通读完全解耦的独立页面（#/gongci）：
+       复习到期词（若有）→ 测一测（认识/不认识）→ 学一学 → 挖空填词 → 完成页
+     所有事实只往 TASK.gongciPush 追加事件，数字一律走 ShadowPlan.gongciToday 现算，
+     不另开 localStorage 账本，也不在通读流程里弹任何题。
+     默认美式音标（us）+ 美式 TTS（speakAside(..., 'us')）。 */
+  const GC_CHAPTER_ORDER = ['校园与文化', '历史与发明', '社会与规则', '身体与时间', '地球与生命', '衣食住行'];
+  const GC_DAY_BOUNDARY = 4;
+  let _gcWordsCache = null;
+
+  /* 按章节优先级铺开全库词表（去重、只留 VOCAB 里查得到的词，键统一小写）。
+     数据里的章节词表有大小写差异（El Nino / el nino），统一归一化后再查 VOCAB。 */
+  function gcWords() {
+    if (_gcWordsCache) return _gcWordsCache;
+    const vocab = (typeof VOCAB !== 'undefined' && VOCAB) ? VOCAB : {};
+    const hasVocab = Object.keys(vocab).length > 0;
+    const out = [], seen = {};
+    const push = (raw) => {
+      const k = String(raw == null ? '' : raw).trim().toLowerCase();
+      if (!k || seen[k]) return;
+      if (hasVocab && !vocab[k]) return;
+      seen[k] = 1; out.push(k);
+    };
+    const chapters = (typeof CHAPTERS !== 'undefined' && Array.isArray(CHAPTERS)) ? CHAPTERS : [];
+    if (chapters.length) {
+      const byTitle = {};
+      chapters.forEach((c) => { if (c) byTitle[String(c.title || c.name || '')] = c; });
+      GC_CHAPTER_ORDER.forEach((title) => {
+        const c = byTitle[title];
+        if (c && Array.isArray(c.words)) c.words.forEach(push);
+      });
+      chapters.forEach((c) => { if (c && Array.isArray(c.words)) c.words.forEach(push); });
+    }
+    Object.keys(vocab).forEach(push);
+    _gcWordsCache = out;
+    return out;
+  }
+  function gcInfo(w) {
+    const vocab = (typeof VOCAB !== 'undefined' && VOCAB) ? VOCAB : {};
+    return vocab[String(w || '').toLowerCase()] || {};
+  }
+  function gcUsPhon(info) {
+    const p = info && (info.us || info.p);
+    return p ? '/' + String(p).replace(/^\//, '').replace(/\/$/, '') + '/' : '';
+  }
+  function gcTodayInfo() {
+    try {
+      const st = (typeof TASK !== 'undefined' && TASK.state) ? (TASK.state() || window.ShadowPlan.emptyState()) : window.ShadowPlan.emptyState();
+      return window.ShadowPlan.gongciToday(st, { now: Date.now(), boundaryHour: GC_DAY_BOUNDARY, words: gcWords() });
+    } catch (e) { return null; }
+  }
+  function gcIsDone(t) {
+    if (!t) return false;
+    return t.reviewDue === 0 && t.learn.length === 0 && (t.unknown >= t.target || t.screen.length === 0);
+  }
+  function gcFmtDate(ts) {
+    if (!ts) return '—';
+    const d = new Date(ts);
+    const y = new Date().getFullYear();
+    return (d.getFullYear() !== y ? d.getFullYear() + '年' : '') + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+  }
+  function gcSpeak(text) {
+    const s = String(text == null ? '' : text).trim();
+    if (!s) return;
+    try { if (typeof speakAside === 'function') speakAside(s, 'us'); } catch (e) {}
+  }
+  function gcAttr(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function gcFreshSession() {
+    return {
+      phase: 'auto',            // auto | review | learn | cloze | finish
+      studyBatch: null, studyIdx: 0,
+      clozeList: null, clozePos: 0, retestMode: false, missed: [],
+      input: '', feedback: null, closeHint: false,
+      currentWord: '',
+      lastReviewWord: '',
+    };
+  }
+  let _gc = gcFreshSession();
+  function gcResetSession() { _gc = gcFreshSession(); }
+  function gcRerender() {
+    const view = document.getElementById('appView');
+    if (view) renderGongci(view);
+  }
+  function gcStartCloze(list) {
+    _gc.phase = 'cloze';
+    _gc.studyBatch = null; _gc.studyIdx = 0;
+    _gc.clozeList = (list || []).slice();
+    _gc.clozePos = 0; _gc.retestMode = false; _gc.missed = [];
+    _gc.input = ''; _gc.feedback = null; _gc.closeHint = false;
+  }
+
+  function gcBlankHtml(text) {
+    return String(text || '').split('______')
+      .map((x) => esc(x)).join('<span class="gc-blank" aria-label="空格">______</span>');
+  }
+
+  function gcNoteHtml(info) {
+    let html = '';
+    if (info && info.note) {
+      const nt = String(info.note);
+      const m = nt.match(/^(同义词|词伙|辨析)[:：]/);
+      const label = m ? m[1] : '补充';
+      const body = m ? nt.slice(m[0].length) : nt;
+      html += `<div class="gc-note"><span class="gc-note-label">${esc(label)}</span>${esc(body)}</div>`;
+    }
+    if (info && info.cmp && typeof renderCompareTable === 'function') {
+      try {
+        const tbl = renderCompareTable(info.cmp);
+        if (tbl) {
+          const title = info.cmp.title ? `<p class="gc-cmp-title">${esc(String(info.cmp.title))}</p>` : '';
+          html += `<div class="gc-cmp"><span class="gc-note-label">辨析</span>${title}${tbl}</div>`;
+        }
+      } catch (e) {}
+    }
+    return html;
+  }
+
+  function gcHeaderHtml(today) {
+    const SP = window.ShadowPlan;
+    const target = today ? today.target : SP.GC_TARGET_DEFAULT;
+    const unknown = today ? today.unknown : 0;
+    const canMinus = target > SP.GC_TARGET_MIN && (target - 5) >= Math.max(SP.GC_TARGET_MIN, unknown);
+    const canPlus = target < SP.GC_TARGET_MAX;
+    return `<div class="gc-topline">
+      <h1 class="pg-title">攻词</h1>
+      <div class="gc-progress" data-gc-progress>
+        <span class="gc-pill" data-gc-stat="review">今日复习 ${today ? today.reviewDone : 0}/${today ? today.reviewTotal : 0}</span>
+        <span class="gc-pill" data-gc-stat="new">新词 ${unknown}/${target}</span>
+      </div>
+    </div>
+    <div class="gc-target-row">
+      <span>今日新词目标</span>
+      <button type="button" class="gc-tbtn" data-gc-target="-5" aria-label="新词目标减 5"${canMinus ? '' : ' disabled'}>−</button>
+      <b data-gc-target-val>${target}</b>
+      <button type="button" class="gc-tbtn" data-gc-target="5" aria-label="新词目标加 5"${canPlus ? '' : ' disabled'}>＋</button>
+    </div>`;
+  }
+
+  function gcVoiceBtn() {
+    return `<button type="button" class="gc-speak" data-gc-speak="word" aria-label="朗读发音"><i class="ri-volume-up-line" aria-hidden="true"></i></button>`;
+  }
+
+  function gcFeedbackHtml(fb, today, phase) {
+    const info = gcInfo(fb.word);
+    const phon = gcUsPhon(info);
+    let nextLabel = '继续';
+    if (phase === 'cloze') {
+      if (_gc.clozePos + 1 < (_gc.clozeList ? _gc.clozeList.length : 0)) nextLabel = '下一题';
+      else if (!_gc.retestMode && _gc.missed.length > 0) nextLabel = '再练错词';
+      else nextLabel = '完成';
+    } else if (phase === 'review') {
+      nextLabel = (today && today.reviewDue > 0) ? '下一题' : '继续';
+    }
+    return `<div class="gc-feedback ${fb.ok ? 'ok' : 'bad'}" data-gc-feedback="${fb.ok ? 'ok' : 'bad'}">
+      <div class="gc-fb-title">${fb.ok ? '答对了' : '正确答案'}</div>
+      <div class="gc-fb-word">${esc(fb.word)}</div>
+      <div class="gc-phon"><span class="gc-ipa">${esc(phon)}</span>${gcVoiceBtn()}</div>
+      ${fb.ok ? '' : `<div class="gc-def">${esc(info.m || '')}</div><div class="gc-fb-note">已记下，1 天后再复习</div>`}
+      <div class="gc-actions"><button type="button" class="gc-primary" data-gc-next>${nextLabel}</button></div>
+    </div>`;
+  }
+
+  function gcScreenHtml(today) {
+    const w = _gc.currentWord || today.screen[0];
+    const info = gcInfo(w);
+    const phon = gcUsPhon(info);
+    return `<section class="gc-card gc-center" data-gc-card="screen">
+      <span class="gc-step-tag">测一测</span>
+      <div class="gc-word">${esc(w)}</div>
+      <div class="gc-phon"><span class="gc-ipa">${esc(phon)}</span>${gcVoiceBtn()}</div>
+      <div class="gc-choices">
+        <button type="button" class="gc-choice gc-no" data-gc-screen="unknown"><i class="ri-close-line" aria-hidden="true"></i>不认识 <kbd>←</kbd></button>
+        <button type="button" class="gc-choice gc-yes" data-gc-screen="known"><i class="ri-check-line" aria-hidden="true"></i>认识 <kbd>→</kbd></button>
+      </div>
+    </section>`;
+  }
+
+  function gcLearnHtml() {
+    const w = _gc.studyBatch[_gc.studyIdx];
+    const info = gcInfo(w);
+    const phon = gcUsPhon(info);
+    const isLast = _gc.studyIdx >= _gc.studyBatch.length - 1;
+    return `<section class="gc-card gc-center" data-gc-card="learn">
+      <span class="gc-step-tag">学一学</span>
+      <button type="button" class="gc-word-btn gc-word" data-gc-speak="word">${esc(w)}</button>
+      <div class="gc-phon"><span class="gc-ipa">${esc(phon)}</span>${gcVoiceBtn()}</div>
+      ${info.m ? `<div class="gc-def">${esc(info.m)}</div>` : ''}
+      ${info.ex ? `<div class="gc-ex-wrap"><button type="button" class="gc-ex" data-gc-speak="ex">${esc(info.ex)}</button>
+        <button type="button" class="gc-speak" data-gc-speak="ex" aria-label="朗读例句"><i class="ri-volume-up-line" aria-hidden="true"></i></button></div>` : ''}
+      ${info.exZh ? `<div class="gc-exzh">${esc(info.exZh)}</div>` : ''}
+      ${gcNoteHtml(info)}
+      <div class="gc-actions"><button type="button" class="gc-primary" data-gc-learn-next>${isLast ? '开始挖空' : '下一个'}</button></div>
+    </section>`;
+  }
+
+  function gcClozeHtml(phase, today, word) {
+    const info = gcInfo(word);
+    const stem = window.ShadowPlan.gongciCloze(word, info);
+    let q;
+    if (stem.mode === 'cloze') {
+      q = `<p class="gc-cloze-sent">${gcBlankHtml(stem.text)}</p>
+        ${info.exZh ? `<p class="gc-cloze-zh">${esc(info.exZh)}</p>` : ''}`;
+    } else {
+      q = `<p class="gc-cloze-meaning">${esc(stem.text)}</p><p class="gc-cloze-zh">中文释义 → 输入英文</p>`;
+    }
+    let body;
+    if (_gc.feedback) {
+      body = gcFeedbackHtml(_gc.feedback, today, phase);
+    } else {
+      body = `<form id="gcForm" class="gc-form" autocomplete="off">
+        <input id="gcInput" class="gc-input" type="text" name="answer" value="${gcAttr(_gc.input)}"
+          placeholder="输入英文" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="输入英文答案">
+        <button class="gc-primary" type="submit">提交</button>
+        <p id="gcCloseHint" class="gc-hint"${_gc.closeHint ? '' : ' hidden'}>拼写差一点，再试一次</p>
+      </form>`;
+    }
+    return `<section class="gc-card" data-gc-card="${phase}">
+      <span class="gc-step-tag">${phase === 'review' ? '复习到期词' : (_gc.retestMode ? '再练一次' : '挖空填词')}</span>
+      ${q}
+      ${body}
+    </section>`;
+  }
+
+  function gcFinishHtml(today) {
+    return `<section class="gc-card gc-center gc-finish" data-gc-card="finish">
+      <div class="gc-finish-badge" aria-hidden="true"><i class="ri-check-double-line"></i></div>
+      <h2 class="gc-finish-title">今天完成了</h2>
+      <p class="gc-finish-sub">今天到此为止，明天再来复习。</p>
+      <div class="gc-summary">
+        <div class="gc-sum-item"><b data-gc-sum="screened">${today.screened}</b><span>今日测了</span></div>
+        <div class="gc-sum-item"><b data-gc-sum="known">${today.known}</b><span>认识</span></div>
+        <div class="gc-sum-item"><b data-gc-sum="unknown">${today.unknown}</b><span>新攻</span></div>
+        <div class="gc-sum-item"><b data-gc-sum="correct">${today.correct}</b><span>填对</span></div>
+      </div>
+      <div class="gc-nextdue">下次复习：<b data-gc-nextdue>${esc(gcFmtDate(today.nextDue))}</b></div>
+      <div class="gc-actions gc-finish-actions">
+        <button type="button" class="gc-primary" data-gc-home>回首页</button>
+        <button type="button" class="gc-ghost" data-gc-export="csv">导出 CSV</button>
+        <button type="button" class="gc-ghost" data-gc-export="anki">导出 Anki</button>
+      </div>
+    </section>`;
+  }
+
+  function gcAutoPhase(today) {
+    if (today.reviewDue > 0) return 'review';
+    if (today.unknown < today.target && today.screen.length > 0) return 'screen';
+    if (today.learn.length > 0) return 'learn';
+    return 'finish';
+  }
+
+  function renderGongci(view) {
+    if (typeof dataReady === 'undefined' || !dataReady) { view.innerHTML = loadingHtml(); return; }
+    const st = (typeof TASK !== 'undefined' && TASK.state) ? (TASK.state() || window.ShadowPlan.emptyState()) : window.ShadowPlan.emptyState();
+    const today = window.ShadowPlan.gongciToday(st, { now: Date.now(), boundaryHour: GC_DAY_BOUNDARY, words: gcWords() });
+    let phase = _gc.phase;
+    if (phase === 'review' && today.reviewDue === 0 && !_gc.feedback) { _gc.phase = 'auto'; phase = 'auto'; }
+    if (phase === 'cloze' && (!_gc.clozeList || _gc.clozePos >= _gc.clozeList.length)) { _gc.phase = 'auto'; phase = 'auto'; }
+    if (phase === 'finish' && (today.reviewDue > 0 || today.learn.length > 0 ||
+        (today.unknown < today.target && today.screen.length > 0))) {
+      _gc.phase = 'auto'; phase = 'auto';
+    }
+    if (phase === 'auto') {
+      phase = gcAutoPhase(today);
+      if (phase === 'review') {
+        _gc.phase = 'review'; _gc.feedback = null; _gc.input = ''; _gc.closeHint = false;
+      } else if (phase === 'learn') {
+        _gc.phase = 'learn';
+        _gc.studyBatch = today.learn.slice(); _gc.studyIdx = 0; _gc.feedback = null;
+      } else if (phase === 'finish') {
+        _gc.phase = 'finish';
+      }
+    }
+    let card = '';
+    if (phase === 'review') {
+      const word = _gc.feedback ? _gc.feedback.word : today.due[0];
+      _gc.currentWord = word || '';
+      if (!word) { _gc.phase = 'auto'; _gc.feedback = null; renderGongci(view); return; }
+      card = gcClozeHtml('review', today, word);
+    } else if (phase === 'screen') {
+      _gc.currentWord = today.screen[0];
+      card = gcScreenHtml(today);
+    } else if (phase === 'learn') {
+      if (!_gc.studyBatch || !_gc.studyBatch.length) { _gc.phase = 'auto'; renderGongci(view); return; }
+      _gc.currentWord = _gc.studyBatch[_gc.studyIdx];
+      card = gcLearnHtml();
+    } else if (phase === 'cloze') {
+      _gc.currentWord = _gc.clozeList[_gc.clozePos];
+      card = gcClozeHtml('cloze', today, _gc.currentWord);
+    } else if (phase === 'finish') {
+      card = gcFinishHtml(today);
+    }
+    view.innerHTML = `<div class="gc-page" data-gc-phase="${phase}">${gcHeaderHtml(today)}${card}</div>`;
+    gcBindEvents(view, phase, today);
+  }
+
+  function gcSubmit(kind) {
+    const phase = _gc.phase;
+    let word = '';
+    if (phase === 'review') {
+      word = _gc.feedback ? _gc.feedback.word : _gc.currentWord;
+    } else if (phase === 'cloze') {
+      word = _gc.clozeList[_gc.clozePos];
+    }
+    if (!word) return;
+    const inputEl = document.getElementById('gcInput');
+    const raw = inputEl ? inputEl.value : (_gc.input || '');
+    const res = window.ShadowPlan.gongciCheck(word, raw);
+    if (res.empty) {
+      if (inputEl) inputEl.focus();
+      return;
+    }
+    if (!res.ok && res.close && !_gc.closeHint) {
+      _gc.input = raw; _gc.closeHint = true;
+      gcRerender();
+      return;
+    }
+    const ok = res.ok;
+    try {
+      if (typeof TASK !== 'undefined' && TASK.gongciPush) {
+        TASK.gongciPush(ok ? 'cloze_correct' : 'cloze_wrong', word);
+      }
+    } catch (e) {}
+    _gc.input = raw;
+    _gc.feedback = { ok: ok, word: word };
+    _gc.lastReviewWord = word;
+    if (!ok) {
+      if (phase === 'cloze' && !_gc.retestMode && _gc.missed.indexOf(word) < 0) _gc.missed.push(word);
+      gcSpeak(word);
+    }
+    gcRerender();
+  }
+
+  function gcNextAfterFeedback() {
+    if (!_gc.feedback) return;
+    const phase = _gc.phase;
+    _gc.feedback = null; _gc.input = ''; _gc.closeHint = false;
+    if (phase === 'review') {
+      const t = gcTodayInfo();
+      if (!t || t.reviewDue === 0) { _gc.phase = 'auto'; _gc.clozeList = null; _gc.clozePos = 0; }
+      // 还有到期词就留在 review，render 会取下一条 due
+      gcRerender();
+      return;
+    }
+    if (phase === 'cloze') {
+      _gc.clozePos++;
+      if (_gc.clozePos >= _gc.clozeList.length) {
+        if (!_gc.retestMode && _gc.missed.length > 0) {
+          _gc.clozeList = _gc.missed.slice();
+          _gc.missed = [];
+          _gc.retestMode = true;
+          _gc.clozePos = 0;
+        } else {
+          _gc.phase = 'finish';
+          _gc.clozeList = null; _gc.clozePos = 0; _gc.retestMode = false; _gc.missed = [];
+        }
+      }
+      gcRerender();
+      return;
+    }
+    gcRerender();
+  }
+
+  function gcScreenAnswer(kind) {
+    const t = gcTodayInfo();
+    if (!t || !t.screen.length) { gcRerender(); return; }
+    const w = t.screen[0];
+    try {
+      if (typeof TASK !== 'undefined' && TASK.gongciPush) {
+        TASK.gongciPush(kind === 'known' ? 'screen_known' : 'screen_unknown', w);
+      }
+    } catch (e) {}
+    _gc.phase = 'auto'; _gc.feedback = null; _gc.input = ''; _gc.closeHint = false;
+    gcRerender();
+  }
+
+  function gcLearnNext() {
+    if (_gc.phase !== 'learn' || !_gc.studyBatch) return;
+    _gc.studyIdx++;
+    if (_gc.studyIdx >= _gc.studyBatch.length) {
+      gcStartCloze(_gc.studyBatch);
+    }
+    gcRerender();
+  }
+
+  function gcSetTarget(delta) {
+    const t = gcTodayInfo();
+    const SP = window.ShadowPlan;
+    const cur = t ? t.target : SP.GC_TARGET_DEFAULT;
+    const floor = Math.max(SP.GC_TARGET_MIN, t ? t.unknown : 0);
+    const next = Math.max(floor, Math.min(SP.GC_TARGET_MAX, cur + Number(delta || 0)));
+    if (next !== cur) {
+      try { if (typeof TASK !== 'undefined' && TASK.gongciSetTarget) TASK.gongciSetTarget(next); } catch (e) {}
+    }
+    gcRerender();
+  }
+
+  /* 导出攻词生词（认识的不算；攻过的词按测出来的先后）：
+     CSV 含 词 / 美式音标 / 释义 / 例句 / 例句译文；Anki 走 TSV 两列（正面词，背面音标+释义+例句）。 */
+  function gcExportRows() {
+    const st = (typeof TASK !== 'undefined' && TASK.state) ? (TASK.state() || window.ShadowPlan.emptyState()) : window.ShadowPlan.emptyState();
+    const gc = (st && st.gongci) || {};
+    const words = Object.keys(gc).filter((w) => gc[w] && gc[w].screened && !gc[w].known);
+    words.sort((a, b) => (gc[a].screenedAt || 0) - (gc[b].screenedAt || 0) || (a < b ? -1 : a > b ? 1 : 0));
+    return words.map((w) => {
+      const info = gcInfo(w);
+      return { w: w, us: info.us || info.p || '', m: info.m || '', ex: info.ex || '', exZh: info.exZh || '' };
+    });
+  }
+  function gcExportText(kind) {
+    const rows = gcExportRows();
+    if (kind === 'anki') {
+      return rows.map((r) => {
+        const back = [r.us ? '/' + r.us + '/' : '', r.m, r.ex].filter(Boolean).join('<br>');
+        return r.w + '\t' + back;
+      }).join('\n');
+    }
+    const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const head = ['word', 'us', 'meaning', 'example', 'example_zh'].join(',');
+    const lines = rows.map((r) => [r.w, r.us ? '/' + r.us + '/' : '', r.m, r.ex, r.exZh].map(q).join(','));
+    return [head].concat(lines).join('\r\n');
+  }
+  function gcExportFile(kind) {
+    const rows = gcExportRows();
+    const text = '\ufeff' + gcExportText(kind);
+    try {
+      const blob = new Blob([text], { type: kind === 'anki' ? 'text/tab-separated-values;charset=utf-8' : 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = kind === 'anki' ? 'gongci-anki.tsv' : 'gongci-words.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) {} }, 1000);
+      if (typeof showAbToast === 'function') showAbToast('已导出 ' + rows.length + ' 个攻词生词');
+    } catch (e) {}
+  }
+
+  function gcBindEvents(view, phase, today) {
+    view.querySelectorAll('[data-gc-speak]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const kind = btn.getAttribute('data-gc-speak');
+        const w = _gc.currentWord;
+        if (!w) return;
+        if (kind === 'ex') gcSpeak(gcInfo(w).ex || '');
+        else gcSpeak(w);
+      });
+    });
+    view.querySelectorAll('[data-gc-screen]').forEach((btn) => {
+      btn.addEventListener('click', () => gcScreenAnswer(btn.getAttribute('data-gc-screen')));
+    });
+    const learnNext = view.querySelector('[data-gc-learn-next]');
+    if (learnNext) learnNext.addEventListener('click', gcLearnNext);
+    const form = document.getElementById('gcForm');
+    if (form) {
+      form.addEventListener('submit', (e) => { e.preventDefault(); gcSubmit(phase); });
+    }
+    const nextBtn = view.querySelector('[data-gc-next]');
+    if (nextBtn) nextBtn.addEventListener('click', gcNextAfterFeedback);
+    view.querySelectorAll('[data-gc-target]').forEach((btn) => {
+      btn.addEventListener('click', () => gcSetTarget(Number(btn.getAttribute('data-gc-target'))));
+    });
+    const homeBtn = view.querySelector('[data-gc-home]');
+    if (homeBtn) homeBtn.addEventListener('click', () => { location.hash = '#/home'; });
+    view.querySelectorAll('[data-gc-export]').forEach((btn) => {
+      btn.addEventListener('click', () => gcExportFile(btn.getAttribute('data-gc-export')));
+    });
+    if ((phase === 'cloze' || phase === 'review') && !_gc.feedback) {
+      const inp = document.getElementById('gcInput');
+      if (inp) {
+        try { inp.focus({ preventScroll: true }); } catch (e) { try { inp.focus(); } catch (e2) {} }
+        if (_gc.closeHint) { try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {} }
+      }
+    }
+  }
+
+  /* 键盘：测一测 ← 不认识 / → 认识；挖空反馈态 Enter 继续（输入框里的 Enter 走 form submit）。
+     用捕获阶段：主站全局键盘（任务模式翻句等）在冒泡阶段，且会对 ←/→ preventDefault；
+     这里在攻词页先把这两个键截住，离开攻词页就原样放行。 */
+  document.addEventListener('keydown', (e) => {
+    try {
+      if (!window.APP3 || !window.APP3.current || window.APP3.current() !== 'gongci') return;
+      const page = document.querySelector('.gc-page');
+      if (!page) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const phaseAttr = page.getAttribute('data-gc-phase');
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        if (phaseAttr === 'screen' && !_gc.feedback) {
+          e.preventDefault();
+          e.stopPropagation();
+          gcScreenAnswer(e.key === 'ArrowLeft' ? 'unknown' : 'known');
+        }
+      } else if (e.key === 'Enter' && _gc.feedback) {
+        e.preventDefault();
+        e.stopPropagation();
+        gcNextAfterFeedback();
+      }
+    } catch (err) {}
+  }, true);
+
+  window.APP3 = Object.assign(window.APP3, {
+    renderGongci, gongciResetSession: gcResetSession,
+    gongciTodayInfo: gcTodayInfo, gongciExportText: gcExportText,
+  });
 
   /* ---- 3.0 学习数据页（M2，PRD §5）----
      四问四块（每块标题即问题）+ 随身听（M4 起接真数据，§5.7）+ 待加强。

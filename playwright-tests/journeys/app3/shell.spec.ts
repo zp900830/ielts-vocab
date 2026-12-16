@@ -46,12 +46,12 @@ const TINY: Record<string, string> = {
 };
 
 test.describe('3.0 外壳', () => {
-  test('左侧导航 5 项 + 底部「我的」一行（分割线），文案与顺序正确，深链选中态正确，三档断点宽度正确', async ({ page }) => {
+  test('左侧导航 6 项 + 底部「我的」一行（分割线），文案与顺序正确，深链选中态正确，三档断点宽度正确', async ({ page }) => {
     await stubData(page, EMPTY);
     await page.goto(`${rootUrl}/index.html`);
-    await expect(page.locator('.sidenav .nav-item')).toHaveCount(5);
+    await expect(page.locator('.sidenav .nav-item')).toHaveCount(6);
     expect(await page.locator('.sidenav .nav-item').allInnerTexts())
-      .toEqual(['首页', '随身听', '单词本', '词伙表', '学习数据']);
+      .toEqual(['首页', '攻词', '随身听', '单词本', '词伙表', '学习数据']);
     // 「我的」不再是 nav-item，也不是卡片：一条分割线 + 一行。PC 这一行报登录状态
     // （2026-10-08 用户改口径：未登录写「未登录」，登录后写账号名；手机端才统一写「我的」）
     await expect(page.locator('.sidenav .me-card')).toBeVisible();
@@ -144,7 +144,7 @@ test.describe('3.0 外壳', () => {
     await page.waitForFunction(() => document.querySelectorAll('#art .sent').length > 0);
     await page.evaluate(() => { if (!TASK.hasPlan) { TASK.resetV2(); TASK.initPlan(15); } });
     const cases: Array<[string, string]> = [
-      ['home', '首页'], ['listen', '随身听'], ['words', '单词本'], ['collocations', '词伙表'], ['stats', '学习数据'],
+      ['home', '首页'], ['gongci', '攻词'], ['listen', '随身听'], ['words', '单词本'], ['collocations', '词伙表'], ['stats', '学习数据'],
     ];
     let lastTop = -1, lastStyle = '';
     for (const [route, text] of cases) {

@@ -2394,15 +2394,15 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
     .sn-logo { display: none; }
     /* 手机 TabBar：图标在上、文字在下 */
     .nav-item { flex: 1; flex-direction: column; justify-content: center; gap: 2px; text-align: center;
-      font-size: 11px; padding: 0 4px; }
+      font-size: 10.5px; padding: 0 1px; white-space: nowrap; }
     .nav-item i { font-size: 20px; width: auto; }
     /* 「我的」在手机 = 第 5 个 Tab（两种登录态都写「我的」，与其他四格同风格），点它切到 #/me 那一页。
        圆角与 .nav-item 同值：选中态 .me-card.on 那块 accent-soft 底才是同一颗药丸，不是方的。 */
     .me-card { flex: 1; flex-direction: column; justify-content: center; gap: 2px; margin-top: 0;
-      padding: 0 4px; border: none; border-top: none; border-radius: 12px; background: transparent; }
+      padding: 0 1px; border: none; border-top: none; border-radius: 12px; background: transparent; }
     @media (hover: hover) { .me-card:hover { background: transparent; } }
     .me-card .i-line, .me-card .i-fill { font-size: 20px; }
-    .me-card .me-tab-label { font-size: 11px; font-weight: 500; }
+    .me-card .me-tab-label { font-size: 10.5px; font-weight: 500; white-space: nowrap; }
     #appView { padding: 16px 16px 88px; }
     /* 文章内头部（G 2026-09-25）：一行在 390px 装不下（标题被挤没、下一篇溢出），
        手机档改两行 grid：上排 返回/标题/目标词，下排 拨杆+帮助 / 上下篇。
@@ -3320,6 +3320,128 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
     .ls-mini-letter { font-size: 15px; margin-top: 4px; }
     .ls-mini-btn { width: 44px; height: 44px; font-size: 15px; }
   }
+    /* ============ 攻词模式（2026-12-15） ============ */
+  .gc-entry { display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+    padding: 16px 18px; margin-bottom: 16px; box-shadow: var(--shadow); }
+  .gc-entry .gc-e-main { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1; }
+  .gc-entry .gc-e-title { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; color: var(--text); }
+  .gc-entry .gc-e-title i { color: var(--accent-text); font-size: 20px; }
+  .gc-entry .gc-e-sub { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+  .gc-entry .gc-e-nums { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+  .gc-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent-text); font-size: 12px; font-weight: 700;
+    font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .gc-entry .gc-e-go { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 44px; padding: 0 18px; border: none; border-radius: 999px; cursor: pointer;
+    background: var(--grad); color: var(--cta-ink); font-size: 14px; font-weight: 700;
+    box-shadow: var(--grad-shadow); }
+  .gc-entry .gc-e-go:active { filter: brightness(.92); }
+  @media (max-width: 700px) {
+    .gc-entry { flex-direction: column; align-items: stretch; padding: 14px; }
+    .gc-entry .gc-e-go { width: 100%; }
+  }
+  .gc-page { max-width: 680px; margin: 0 auto; }
+  .gc-topline { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .gc-topline { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+  .gc-topline .pg-title { flex: none; }
+  .gc-progress { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .gc-target-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+    font-size: 12px; color: var(--muted); margin-bottom: 14px; flex-wrap: wrap; }
+  .gc-target-row .gc-tbtn { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--card); color: var(--accent-text); font-size: 16px; font-weight: 700; cursor: pointer; line-height: 1; }
+  .gc-target-row .gc-tbtn:disabled { opacity: .4; cursor: default; }
+  @media (hover: hover) { .gc-target-row .gc-tbtn:not(:disabled):hover { background: var(--accent-soft); border-color: var(--accent-line); } }
+  .gc-target-row b { min-width: 22px; text-align: center; color: var(--text); font-variant-numeric: tabular-nums; }
+  .gc-card { background: var(--card); border: 1px solid var(--border); border-radius: 22px;
+    box-shadow: var(--shadow); padding: 24px 22px; margin-bottom: 14px; }
+  .gc-card.gc-center { text-align: center; padding: 30px 22px; }
+  .gc-step-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700;
+    color: var(--accent-text); background: var(--accent-soft); padding: 3px 11px; border-radius: 999px; margin-bottom: 14px; }
+  .gc-word { display: block; font-family: var(--serif); font-size: clamp(30px, 8vw, 44px); font-weight: 700;
+    color: var(--text); line-height: 1.15; word-break: break-word; }
+  button.gc-word-btn { display: block; width: fit-content; margin: 0 auto; border: none; background: transparent; cursor: pointer; padding: 0; font-family: var(--serif);
+    font-size: clamp(30px, 8vw, 44px); font-weight: 700; color: var(--text); line-height: 1.15; word-break: break-word; }
+  .gc-phon { display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    color: var(--muted); font-size: 16px; margin-top: 8px; flex-wrap: wrap; }
+  .gc-ipa { font-family: var(--serif); }
+  .gc-speak { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px;
+    border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--accent-text);
+    cursor: pointer; font-size: 18px; line-height: 1; padding: 0; }
+  @media (hover: hover) { .gc-speak:hover { background: var(--accent-soft); border-color: var(--accent-line); } }
+  .gc-def { font-size: 15px; color: var(--text); line-height: 1.65; margin-top: 12px; text-align: left; }
+  .gc-ex-wrap { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; text-align: left; }
+  .gc-ex { flex: 1; border: none; background: transparent; padding: 0; text-align: left; cursor: pointer;
+    font-family: var(--serif); font-size: 17px; line-height: 1.65; color: var(--text); }
+  .gc-exzh { font-size: 13.5px; color: var(--muted); margin-top: 4px; text-align: left; line-height: 1.6; }
+  .gc-note, .gc-cmp { margin-top: 14px; padding: 12px 14px; background: var(--bg); border-left: 3px solid var(--accent-line);
+    border-radius: 10px; font-size: 13px; color: var(--text); line-height: 1.65; text-align: left; }
+  .gc-note-label { display: inline-block; font-size: 11px; font-weight: 700; color: var(--accent-text);
+    background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; margin-right: 6px; }
+  .gc-cmp-title { margin: 4px 0 4px; font-size: 13px; color: var(--muted); }
+  .gc-cmp .nb-table { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 1.55; margin-top: 6px; }
+  .gc-cmp .nb-table td, .gc-cmp .nb-table th { padding: 6px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  .gc-choices { display: flex; gap: 12px; margin-top: 22px; }
+  .gc-choice { flex: 1; min-height: 56px; border-radius: 16px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font-size: 16px; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .gc-choice kbd { font-family: inherit; font-size: 11px; font-weight: 500; color: var(--muted); opacity: .8; }
+  .gc-choice.gc-no { color: var(--danger-ink); border-color: rgba(224,122,95,.4); }
+  .gc-choice.gc-yes { color: var(--accent-text); border-color: var(--accent-line); background: var(--accent-soft); }
+  @media (hover: hover) {
+    .gc-choice:hover { background: var(--accent-soft); border-color: var(--accent-line); }
+  }
+  .gc-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+  .gc-primary { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px;
+    border: none; border-radius: 999px; background: var(--grad); color: var(--cta-ink);
+    font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: var(--grad-shadow); }
+  .gc-primary:active { filter: brightness(.92); }
+  .gc-ghost { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px;
+    border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--accent-text);
+    font-size: 13px; font-weight: 600; cursor: pointer; }
+  @media (hover: hover) { .gc-ghost:hover { background: var(--accent-soft); border-color: var(--accent-line); } }
+  .gc-cloze-sent { font-family: var(--serif); font-size: 20px; line-height: 1.7; color: var(--text); }
+  .gc-blank { color: var(--accent-text); font-weight: 700; letter-spacing: .02em; }
+  .gc-cloze-zh { font-size: 13.5px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
+  .gc-cloze-meaning { font-size: 20px; font-weight: 700; color: var(--text); line-height: 1.5; }
+  .gc-form { margin-top: 18px; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  .gc-input { width: 100%; min-height: 52px; padding: 0 16px; border-radius: 14px;
+    border: 1.5px solid var(--border); background: var(--bg); color: var(--text);
+    font-size: 20px; font-family: var(--serif); letter-spacing: .01em; outline: none; }
+  .gc-input:focus { border-color: var(--accent-bright); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .gc-hint { font-size: 13px; color: var(--note-text); background: var(--note-bg); border-radius: 10px;
+    padding: 8px 12px; margin: 0; text-align: left; }
+  .gc-feedback { margin-top: 18px; padding: 16px; border-radius: 16px; text-align: left;
+    background: var(--bg); border: 1px solid var(--border); }
+  .gc-feedback.ok { border-color: var(--accent-line); background: var(--accent-soft); }
+  .gc-feedback.bad { border-color: var(--note-line); background: var(--note-soft); }
+  .gc-fb-title { font-size: 12px; font-weight: 700; color: var(--accent-text); margin-bottom: 4px; }
+  .gc-feedback.bad .gc-fb-title { color: var(--danger-ink); }
+  .gc-fb-word { font-family: var(--serif); font-size: 28px; font-weight: 700; color: var(--text); line-height: 1.2; word-break: break-word; }
+  .gc-fb-note { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  .gc-feedback .gc-phon { justify-content: flex-start; margin-top: 6px; }
+  .gc-feedback .gc-actions { justify-content: flex-start; margin-top: 14px; }
+  .gc-finish-badge { width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 12px;
+    display: flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent-text); font-size: 30px; }
+  .gc-finish-title { font-size: 24px; font-weight: 800; color: var(--text); }
+  .gc-finish-sub { font-size: 13.5px; color: var(--muted); margin-top: 4px; }
+  .gc-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 20px 0 14px; }
+  .gc-sum-item { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 12px 6px;
+    display: flex; flex-direction: column; gap: 2px; }
+  .gc-sum-item b { font-size: 24px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+  .gc-sum-item span { font-size: 12px; color: var(--muted); }
+  .gc-nextdue { font-size: 13.5px; color: var(--muted); margin-top: 6px; }
+  .gc-nextdue b { color: var(--accent-text); }
+  @media (max-width: 700px) {
+    .gc-card { padding: 20px 16px; border-radius: 18px; }
+    .gc-card.gc-center { padding: 26px 16px; }
+    .gc-summary { grid-template-columns: repeat(2, 1fr); }
+    .gc-cloze-sent { font-size: 18px; }
+  }
+  body.dark .gc-entry, body.dark .gc-card, body.dark .gc-sum-item { background: var(--card); border-color: var(--border); }
+  body.dark .gc-input { background: var(--bg); color: var(--text); }
+  body.dark .gc-choice { background: var(--bg); }
+  body.dark .gc-choice.gc-yes { background: var(--accent-soft); }
     </style>
 
     <!-- 实测：把下面这行图标字体样式表改成非阻塞加载后，顶栏收纳会开始等第三方字体 ——
@@ -3383,6 +3505,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
       <nav class="sidenav" aria-label="主导航">
         <div class="sn-logo"><span class="sn-mark"><i class="ri-book-open-fill" aria-hidden="true"></i></span><span class="sn-name">词汇真经单词速记</span></div>
         <button class="nav-item on" data-route="home"><i class="ri-home-5-line i-line" aria-hidden="true"></i><i class="ri-home-5-fill i-fill" aria-hidden="true"></i><span>首页</span></button>
+        <button class="nav-item" data-route="gongci"><i class="ri-sword-line i-line" aria-hidden="true"></i><i class="ri-sword-fill i-fill" aria-hidden="true"></i><span>攻词</span></button>
         <button class="nav-item" data-route="listen"><i class="ri-headphone-line i-line" aria-hidden="true"></i><i class="ri-headphone-fill i-fill" aria-hidden="true"></i><span>随身听</span></button>
         <button class="nav-item" data-route="words"><i class="ri-book-2-line i-line" aria-hidden="true"></i><i class="ri-book-2-fill i-fill" aria-hidden="true"></i><span>单词本</span></button>
         <button class="nav-item" data-route="collocations"><i class="ri-links-line i-line" aria-hidden="true"></i><i class="ri-links-fill i-fill" aria-hidden="true"></i><span>词伙表</span></button>
@@ -8529,6 +8652,10 @@ let listenOn = false;
          5000 条约一个半月（~3 条/句 × 36 句/天）；一把抬到 20000，先别让正常用户撞上，
          真撞上还有 safeStore 的 QuotaExceeded 兜着。 */
       const EVENTS_CAP = 20000;
+      function isGongciEvent(e) {
+        return !!e && (e.type === 'screen_known' || e.type === 'screen_unknown' ||
+          e.type === 'cloze_correct' || e.type === 'cloze_wrong' || e.type === 'gongci_target');
+      }
       function compactEvents(events) {
         const seenContact = Object.create(null), lastDayplan = Object.create(null), lastDaystart = Object.create(null);
         // dayplan 在重放里是**赋值**，后者覆盖前者 —— 每天只留最后一条
@@ -8560,7 +8687,17 @@ let listenOn = false;
         if (ROOT2.events.length > EVENTS_CAP) {
           const before = ROOT2.events.length;
           let next = compactEvents(ROOT2.events);
-          if (next.length > EVENTS_CAP) next = next.slice(next.length - EVENTS_CAP);   // 合并完还超：掐最旧的
+          if (next.length > EVENTS_CAP) {
+            /* 攻词事件承载「测过/没测过」的唯一事实，删掉会让已认识的词重新冒出来——
+               只裁最旧的非攻词事件，攻词事件一条不动。 */
+            let drop = next.length - EVENTS_CAP;
+            const out = [];
+            for (const e of next) {
+              if (drop > 0 && !isGongciEvent(e)) { drop--; continue; }
+              out.push(e);
+            }
+            next = out;
+          }
           ROOT2.events = next;
           /* 上传游标是**下标**，而合并会把中间元素挪位 —— 不能再按下标平移。
              直接归零重推：服务端有 (user_id,event_id) 主键 + ignoreDuplicates，重推幂等；
@@ -8572,6 +8709,26 @@ let listenOn = false;
       }
       /* 单条版的薄壳（dayplan / relearn / daystart 仍走这里）。 */
       function push2(ev) { push2Many([ev]); return ev; }
+
+      /* 攻词事件出口（2026-12-15）：只往同一本 events[] 里追加事实，派生状态由
+         ShadowPlan.replay 现算；不新开 localStorage 账本，云同步沿用 push2Many 的
+         上传队列（shadow_events 追加 + event_id 幂等）。 */
+      const GC_ACTIONS = { screen_known: 1, screen_unknown: 1, cloze_correct: 1, cloze_wrong: 1 };
+      function gongciPush(type, word, extra) {
+        if (!GC_ACTIONS[type]) return null;
+        const w = String(word || '').trim().toLowerCase();
+        if (!w) return null;
+        if (!ROOT2) loadRoot();
+        const ev = Object.assign({ type: type, w: w, ts: Date.now(), day: day2() }, extra || {});
+        push2(ev);
+        return ev;
+      }
+      function gongciSetTarget(n) {
+        if (!ROOT2) loadRoot();
+        const target = ShadowPlan.clampGongciTarget(n);
+        push2({ type: 'gongci_target', ts: Date.now(), day: day2(), to: target });
+        return target;
+      }
 
       /* ---------- 事件流上云：只传事实，计划不上传（PRD §12） ----------
          没有 update、没有合并策略：拉回来重放，靠 event_id 去重，天然幂等。
@@ -8677,6 +8834,9 @@ let listenOn = false;
             recompute2(); _cachedPlan = null;
             /* 别机发的「今日起点」在这里落地（2026-10-09）：桌面设了起点，手机拉到事件即跟。 */
             try { applyDaystartEvents(); } catch (e) {}
+            try {
+              if (location.hash === '#/gongci' && window.APP3 && window.APP3.route) window.APP3.route();
+            } catch (e) {}
           }
           /* 游标按「服务端已经有谁」重算，不再归零。
              归零的代价实测很实在：139 条早就在库里的历史事件被当成待传，每次重试都重推全量，
@@ -8760,7 +8920,10 @@ let listenOn = false;
         if (ROOT2 && ROOT2.state && ROOT2.state.v === 2 && Array.isArray(ROOT2.events)) {
           // 迁移老账必须在 recompute2 之前：重放会从零重建 daily，把旧的 daily.repsByArticle 抹掉
           migrateArticleStats();
-          if (ROOT2.state.eventsSeen !== ROOT2.events.length) recompute2();
+          if (ROOT2.state.eventsSeen !== ROOT2.events.length || !ROOT2.state.gongci || !ROOT2.state.gcDaily) {
+            recompute2();
+            persist2();
+          }
           /* 2026-10-06 用户砍掉「只复习不见新词」：历史上存过 pausedNew:true 的计划就地翻回 false，
              否则那批人被永久锁在"只复习"且再无开关可关（设置删了、行为却还锁着）。 */
           let _pn = false;
@@ -8832,7 +8995,13 @@ let listenOn = false;
                        endDate: null, totalDays: 30 };
         ROOT2.planned = {};
         if (!keepProgress) {
-          ROOT2.state = ShadowPlan.emptyState(); ROOT2.events = []; ROOT2.uploaded = 0; ROOT2.migratedAt = 0;
+          /* 攻词是独立入口：用户可能先攻词、后建通读计划。首次建计划只清通读旧账，
+             事件流里的攻词事件必须原样留下，否则刚攻过的词会重新冒出来。 */
+          const gcOnly = (ROOT2.events || []).filter(isGongciEvent);
+          ROOT2.state = ShadowPlan.emptyState(); ROOT2.events = gcOnly; ROOT2.uploaded = 0; ROOT2.migratedAt = 0;
+          if (gcOnly.length) {
+            ROOT2.state = ShadowPlan.replay(gcOnly, { boundaryHour: bdHour(), wordsOf: wordsOfSent, plan: ROOT2.plan });
+          }
         }
         syncLegacyPlan(); savePlan();
         prog = prog || { sentences: {}, daily: {}, streak: 0, lastDay: '', cycleCount: 0, cycleSeen: {}, pace: {} };
@@ -11741,6 +11910,7 @@ let listenOn = false;
         get progress() { return prog; },
         recordRep, buildQueue, updateMarkers, updateBtn, paintLighting,
         loadRoot, todayPlan, state: () => ROOT2 && ROOT2.state, events: () => (ROOT2 && ROOT2.events) || [],
+        gongciPush, gongciSetTarget,
         pendingEvents, cloudPush, cloudPull, cloudSync, retrySync, syncHintText,
         initPlan, resetV2, readDone, relearn, setView, setMinutes,
         /* 学习模式开关的出口（2026-10-09 用户：「应该是个开关组件」）：今日面板与

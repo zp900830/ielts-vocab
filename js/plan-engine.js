@@ -30,6 +30,41 @@
   const BAOWEN_CAP_SENTS = 8;
   const BAOWEN_MIN_MINUTES = 15;   // 每天不到 15 分钟不保温（实测：5 分钟档一保温就 +13%~+46%）
 
+  /* ---------- 攻词模式（2026-12-15）：独立于通读的「先测后学 + 挖空拼写」 ----------
+     与阅读解耦：只吃自己的事件（screen_known / screen_unknown / cloze_correct /
+     cloze_wrong / gongci_target），派生状态同样写进 st.gongci 由 replay 现算，
+     不另开 localStorage 账本；「认识」与挖空答对共用 words[w] 的接触账（reps/due），
+     所以通读接触满 12 次的词不会再进「测一测」新词流。 */
+  const GC_INTERVALS = [1, 2, 4, 7, 15, 30];   // 答对后的间隔阶梯（天）
+  const GC_TARGET_DEFAULT = 15;
+  const GC_TARGET_MIN = 5;
+  const GC_TARGET_MAX = 30;
+
+  function clampGongciTarget(v) {
+    const n = Math.round(Number(v));
+    if (!Number.isFinite(n)) return GC_TARGET_DEFAULT;
+    return Math.max(GC_TARGET_MIN, Math.min(GC_TARGET_MAX, n));
+  }
+
+  function newGongci() {
+    return { screened: false, known: false, step: 0, due: 0, lastAt: 0,
+             lastResult: '', screenedAt: 0, gradedAt: 0 };
+  }
+
+  /* 间隔推进纯函数：答对按 1→2→4→7→15→30 天走；旧 step 到 6（满阶梯）后
+     再答对进入现有「保温」节奏（GRADUATED_INTERVALS[0] = 14 天回访），不设终点状态。
+     答错一律重置回 step 0、隔 1 天再来。 */
+  function gongciAdvance(step, ok, ts) {
+    const at = Number(ts) || 0;
+    const s = Math.max(0, Math.floor(Number(step) || 0));
+    if (!ok) return { step: 0, due: at + GC_INTERVALS[0] * DAY_MS };
+    if (s >= GC_INTERVALS.length) {
+      return { step: GC_INTERVALS.length, due: at + GRADUATED_INTERVALS[0] * DAY_MS };
+    }
+    const ns = s + 1;
+    return { step: ns, due: at + GC_INTERVALS[ns - 1] * DAY_MS };
+  }
+
   /* 今天这一档到底给不给保温 —— 唯一一份判据，assemble 与界面都从这里取，
      界面不许自己写「15 分钟」这个数。
      minutes 传当天真实预算：档位口径是"今天有多少分钟"，而 plan.todayMinutes 可能是
@@ -64,7 +99,9 @@
   }
 
   function emptyState() {
-    return { v: 2, plan: null, words: {}, sents: {}, daily: {}, eventsSeen: 0, migratedAt: 0 };
+    return { v: 2, plan: null, words: {}, sents: {}, daily: {},
+             gongci: {}, gcDaily: {}, gongciTarget: GC_TARGET_DEFAULT,
+             eventsSeen: 0, migratedAt: 0 };
   }
 
   /* ---------- 事件：只追加，不改写 ----------
@@ -96,9 +133,28 @@
     // 续算：传了 state 就在它上面接着走。不传时行为与旧实现逐字一致（从空重建）。
     // 传了 state 就**不再动它的 plan** —— 续算方自己保证 plan 已经在那份拷贝里。
     const st = o.state || Object.assign(emptyState(), { plan: o.plan || null });
+    /* 老存档的 state 缓存里没有攻词槽：续算时补齐，别让旧对象缺字段。 */
+    if (!st.gongci || typeof st.gongci !== 'object') st.gongci = {};
+    if (!st.gcDaily || typeof st.gcDaily !== 'object') st.gcDaily = {};
+    if (st.gongciTarget == null) st.gongciTarget = GC_TARGET_DEFAULT;
     const ids = new Set();
     const credited = new Set();          // 词 + 句 + 日 只记一次接触
     const daySents = new Map();          // dayKey → Set<句号>
+
+    /* 攻词记账与通读共用同一本接触账：同一天同一个词无论「认识」还是「挖空答对」
+       只记一次接触（与 contact 的 w|s|day 同一个「一天一次」口径），reps/due 公式
+       与 contact 分支逐字一致，只是不写 st.sents / daySents（不占通读句数）。 */
+    function gongciCredit(w, ts, day) {
+      const slot = st.words[w] || (st.words[w] = newWord());
+      const creditKey = w + '|gc|' + day;
+      if (credited.has(creditKey)) return;
+      credited.add(creditKey);
+      slot.reps++;
+      slot.lastContactAt = ts;
+      slot.lastContactDay = day;
+      if (!slot.firstSeenAt) slot.firstSeenAt = ts;
+      slot.due = ts + wordInterval(slot.reps) * DAY_MS;
+    }
 
     for (let n = 0; n < events.length; n++) {
       const ev = events[n] || {};
@@ -133,6 +189,41 @@
              一次接触 = 一天一次，这是 §5.1 的口径。 */
           slot.due = (ev.ts || 0) + wordInterval(slot.reps) * DAY_MS;
         }
+      } else if (ev.type === 'screen_known' || ev.type === 'screen_unknown' ||
+                 ev.type === 'cloze_correct' || ev.type === 'cloze_wrong') {
+        if (!ev.w) continue;
+        const w = ev.w;
+        const ts = ev.ts || 0;
+        const g = st.gongci[w] || (st.gongci[w] = newGongci());
+        const dg = st.gcDaily[day] || (st.gcDaily[day] = {});
+        const mark = function (name) { (dg[name] || (dg[name] = {}))[w] = 1; };
+        if (ev.type === 'screen_known') {
+          if (!g.screenedAt) g.screenedAt = ts;
+          g.screened = true; g.known = true; g.lastAt = ts;
+          mark('gcKnown');
+          gongciCredit(w, ts, day);
+        } else if (ev.type === 'screen_unknown') {
+          if (!g.screenedAt) g.screenedAt = ts;
+          g.screened = true; g.known = false;
+          g.step = 0; g.due = 0; g.lastResult = ''; g.gradedAt = 0; g.lastAt = ts;
+          mark('gcUnknown');
+        } else {
+          const ok = ev.type === 'cloze_correct';
+          /* 「复习」= 这条 cloze 作答时该词已被排过期（lastResult 非空）且 due 日 ≤ 当天。
+             当天学完就重测（due 还在明天）不算复习，只算学习轮。 */
+          const wasReview = !!(g.lastResult && g.due && dayKey(g.due, boundary) <= day);
+          if (!g.screened) { g.screened = true; g.known = false; if (!g.screenedAt) g.screenedAt = ts; }
+          const r = gongciAdvance(g.step, ok, ts);
+          g.step = r.step; g.due = r.due; g.lastAt = ts;
+          g.lastResult = ok ? 'correct' : 'wrong';
+          if (!g.gradedAt) g.gradedAt = ts;
+          mark(ok ? 'gcCorrect' : 'gcWrong');
+          if (wasReview) mark('gcReview');
+          if (ok) gongciCredit(w, ts, day);
+        }
+      } else if (ev.type === 'gongci_target') {
+        const t = Number(ev.to);
+        if (Number.isFinite(t)) st.gongciTarget = clampGongciTarget(t);
       } else if (ev.type === 'quiz') {
         /* 历史 ② 答题事件（该功能 2026-10-10 整体删除）只进日账 —— 让「总学习次数 / 趋势」
            里的历史数字保持原样；词槽不再因它发生任何变化（原来的 ok3/语境/err/leech/晋升
@@ -487,16 +578,250 @@
     return Array.from(hits).sort((x, y) => x - y);
   }
 
+  /* ---- 攻词派生：队列、今日口径、到期复习 ---- */
+  function gongciState(st, w) {
+    const g = st && st.gongci && st.gongci[w];
+    return g || newGongci();
+  }
+
+  /* 到期复习队列：只收「测过且标了不认识、已有挖空结果、到期日 ≤ 今天」的词。
+     日粒度比较（dayKey）而不是毫秒比较：昨晚 22 点答对 1 天后的词，今早 8 点
+     打开就该出现，不该等到晚上 22 点才到期。 */
+  function gongciDue(st, opts) {
+    const o = opts || {};
+    const now = Number.isFinite(o.now) ? o.now : Date.now();
+    const boundary = Number.isInteger(o.boundaryHour) ? o.boundaryHour : 4;
+    const today = dayKey(now, boundary);
+    const gc = (st && st.gongci) || {};
+    const out = [];
+    Object.keys(gc).forEach(function (w) {
+      const g = gc[w];
+      if (!g || !g.screened || g.known || !g.lastResult || !g.due) return;
+      if (dayKey(g.due, boundary) <= today) out.push(w);
+    });
+    out.sort(function (a, b) {
+      const ga = gc[a], gb = gc[b];
+      return (ga.due || 0) - (gb.due || 0) ||
+             (ga.screenedAt || 0) - (gb.screenedAt || 0) ||
+             (a < b ? -1 : a > b ? 1 : 0);
+    });
+    return out;
+  }
+
+  /* 待学（不认识但还没做过挖空）的词：按测出来的先后排。 */
+  function gongciLearn(st) {
+    const gc = (st && st.gongci) || {};
+    const out = [];
+    Object.keys(gc).forEach(function (w) {
+      const g = gc[w];
+      if (g && g.screened && !g.known && !g.lastResult) out.push(w);
+    });
+    out.sort(function (a, b) {
+      const ga = gc[a], gb = gc[b];
+      return (ga.screenedAt || 0) - (gb.screenedAt || 0) ||
+             (a < b ? -1 : a > b ? 1 : 0);
+    });
+    return out;
+  }
+
+  /* 测一测候选：调用方给出按章节优先级排好的词表（去重由这里兜底）。
+     剔除：已经测过的（认识/不认识都算）、通读接触满 12 次（进了保温）的词。 */
+  function gongciScreen(st, opts) {
+    const o = opts || {};
+    const words = Array.isArray(o.words) ? o.words : [];
+    const gc = (st && st.gongci) || {};
+    const ws = (st && st.words) || {};
+    const out = [];
+    const seen = {};
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      if (!w || seen[w]) continue;
+      seen[w] = true;
+      if (gc[w] && gc[w].screened) continue;
+      const slot = ws[w];
+      if (slot && (slot.reps || 0) >= MASTER_REPS) continue;
+      out.push(w);
+    }
+    return out;
+  }
+
+  function gongciNextDue(st, opts) {
+    const now = Number.isFinite(opts && opts.now) ? opts.now : Date.now();
+    const gc = (st && st.gongci) || {};
+    let min = 0;
+    Object.keys(gc).forEach(function (w) {
+      const g = gc[w];
+      if (!g || !g.screened || g.known || !g.lastResult || !g.due) return;
+      if (!min || g.due < min) min = g.due;
+    });
+    return min;
+  }
+
+  /* 今日攻词口径唯一出口（界面所有数字都从这里取）：
+     - reviewTotal = 今天还剩的到期词 + 今天已复习过的词（按词去重）
+     - unknown = 今天测出来「不认识」的词数（新词进度 n / target）
+     - correct/wrong = 今天挖空判过的词数（按词去重）
+     - due/learn/screen = 当前三个队列 */
+  function gongciToday(st, opts) {
+    const o = opts || {};
+    const now = Number.isFinite(o.now) ? o.now : Date.now();
+    const boundary = Number.isInteger(o.boundaryHour) ? o.boundaryHour : 4;
+    const today = dayKey(now, boundary);
+    const dg = (st && st.gcDaily && st.gcDaily[today]) || {};
+    const count = function (m) { return m ? Object.keys(m).length : 0; };
+    const due = gongciDue(st, { now: now, boundaryHour: boundary });
+    const learn = gongciLearn(st);
+    const screen = gongciScreen(st, { words: o.words || [] });
+    const known = count(dg.gcKnown);
+    const unknown = count(dg.gcUnknown);
+    const reviewDone = count(dg.gcReview);
+    const target = clampGongciTarget(o.target != null ? o.target : (st && st.gongciTarget));
+    return {
+      day: today, target: target,
+      screened: known + unknown, known: known, unknown: unknown,
+      correct: count(dg.gcCorrect), wrong: count(dg.gcWrong),
+      due: due, reviewDue: due.length, reviewDone: reviewDone,
+      reviewTotal: due.length + reviewDone,
+      learn: learn, screen: screen,
+      nextDue: gongciNextDue(st, { now: now }),
+    };
+  }
+
+  /* 今天是否已经收工：到期复习清空、没有待学词、且新词已攒够目标（或候选已测完）。 */
+  function gongciIsDone(st, opts) {
+    const t = gongciToday(st, opts);
+    return t.reviewDue === 0 && t.learn.length === 0 &&
+           (t.unknown >= t.target || t.screen.length === 0);
+  }
+
+  /* ---- 挖空与拼写判定（纯函数） ---- */
+  const RX_ESC = /[.*+?^${}()|[\]\\]/g;
+
+  /* 常见词形变化：例句里的目标词可能变形（复数/过去式/进行时/比较级），
+     先按最长匹配，避免 accommodation 被 accommodations 抢先切一半。 */
+  function wordForms(word) {
+    const w = String(word || '').trim().toLowerCase();
+    if (!w) return [];
+    const set = [w];
+    const add = function (f) { if (f && f !== w) set.push(f); };
+    if (/\s/.test(w)) {
+      add(w + 's');
+      const parts = w.split(/\s+/);
+      const last = parts[parts.length - 1];
+      if (last) {
+        parts[parts.length - 1] = last + 's';
+        add(parts.join(' '));
+      }
+    } else if (/[^aeiou]y$/.test(w)) {
+      add(w + 's');
+      add(w.slice(0, -1) + 'ies');
+      add(w.slice(0, -1) + 'ied');
+      add(w + 'ing');
+      add(w.slice(0, -1) + 'ier');
+      add(w.slice(0, -1) + 'iest');
+    } else if (/e$/.test(w)) {
+      add(w + 's');
+      add(w + 'd');
+      add(w.slice(0, -1) + 'ing');
+      add(w + 'r');
+      add(w + 'st');
+    } else {
+      add(w + 's');
+      if (/(s|x|z|ch|sh)$/.test(w)) add(w + 'es');
+      add(w + 'ed');
+      add(w + 'ing');
+      add(w + 'er');
+      add(w + 'est');
+      if (/[^aeiou][aeiou][bcdfgklmnprstvz]$/.test(w)) {
+        const dbl = w + w.slice(-1);
+        add(dbl + 'ed');
+        add(dbl + 'ing');
+        add(dbl + 'er');
+        add(dbl + 'est');
+      }
+      if (/ic$/.test(w)) {
+        add(w + 'ked');
+        add(w + 'king');
+      }
+    }
+    return Array.from(new Set(set)).sort(function (a, b) {
+      return b.length - a.length || (a < b ? -1 : a > b ? 1 : 0);
+    });
+  }
+
+  /* 生成挖空题面：优先拿 vocab 的例句 ex 把目标词（含常见词形）替换成 ______；
+     例句里找不到就降级成「中文释义 → 输入英文」（mode: 'meaning'）。 */
+  function gongciCloze(word, info) {
+    const inf = info || {};
+    const ex = String(inf.ex || '').trim();
+    const forms = wordForms(word);
+    if (ex && forms.length) {
+      const pat = forms.map(function (f) {
+        return f.split(/\s+/).map(function (x) { return x.replace(RX_ESC, '\\$&'); }).join('\\s+');
+      }).join('|');
+      const rx = new RegExp('\\b(?:' + pat + ')\\b', 'i');
+      const m = rx.exec(ex);
+      if (m) {
+        return {
+          mode: 'cloze',
+          text: ex.slice(0, m.index) + '______' + ex.slice(m.index + m[0].length),
+          source: ex, matched: m[0],
+        };
+      }
+    }
+    return { mode: 'meaning', text: String(inf.m || ''), source: ex, matched: '' };
+  }
+
+  function normSpelling(s) {
+    return String(s == null ? '' : s).trim().toLowerCase();
+  }
+
+  /* 编辑距离恰好为 1（增/删/替一个字符）—— 用来给「拼写差一点，再试一次」提示，
+     不会放行，只让用户再试一次。 */
+  function oneEditApart(a, b) {
+    if (a === b) return false;
+    const al = a.length, bl = b.length;
+    if (Math.abs(al - bl) > 1) return false;
+    if (al === bl) {
+      let diff = 0;
+      for (let i = 0; i < al; i++) {
+        if (a.charCodeAt(i) !== b.charCodeAt(i) && ++diff > 1) return false;
+      }
+      return diff === 1;
+    }
+    const lo = al < bl ? a : b, hi = al < bl ? b : a;
+    let i = 0, j = 0, skipped = false;
+    while (i < lo.length && j < hi.length) {
+      if (lo[i] === hi[j]) { i++; j++; continue; }
+      if (skipped) return false;
+      skipped = true; j++;
+    }
+    return true;
+  }
+
+  /* 判分：去首尾空格、大小写不敏感、必须完全一致；close=差一点（编辑距离 1）。 */
+  function gongciCheck(answer, input) {
+    const a = normSpelling(answer);
+    const v = normSpelling(input);
+    if (!v) return { ok: false, empty: true, close: false };
+    if (v === a) return { ok: true, empty: false, close: false };
+    return { ok: false, empty: false, close: oneEditApart(a, v) };
+  }
+
   /* 2026-10-10 删状态系统：countStagesOf 连同宿主的 countStages 一起删除 ——
      词槽只剩 reps/lastContact/due 这些排期账，没有「阶段」可数。 */
 
   window.ShadowPlan = {
     DAY_MS, WORD_INTERVALS, GRADUATED_INTERVALS, MASTER_REPS,
     BAOWEN_CAP_SENTS, BAOWEN_MIN_MINUTES, resolveBaowenCap,
+    GC_INTERVALS, GC_TARGET_DEFAULT, GC_TARGET_MIN, GC_TARGET_MAX,
     dayKey, dayDiff, wordInterval, emptyState,
     eventId, mkContact, newWord, replay, wordState,
     assemble, migrate,
     countPassed, estimateDays,
     articleScope, wordArticle,
+    clampGongciTarget, newGongci, gongciState, gongciAdvance,
+    gongciDue, gongciLearn, gongciScreen, gongciNextDue, gongciToday, gongciIsDone,
+    wordForms, gongciCloze, gongciCheck,
   };
 })();
