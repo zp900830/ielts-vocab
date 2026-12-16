@@ -14,6 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -83,11 +84,37 @@ function writeConfig(dir, url, key) {
   fs.writeFileSync(path.join(dir, 'config.js'), body);
 }
 
+/* 给 dist/index.html 里引用的主站 JS/CSS 补上内容指纹查询串（?v=<sha256 前 10 位>）。
+   为什么必须做：EdgeOne 默认给 /js/* 的 Cache-Control 是 max-age=31536000（一年），
+   浏览器会直接吃本地缓存不回源 —— 改了 js/plan-engine.js 后，旧用户依旧是「新 app.js +
+   旧引擎」，点攻词入口时 ShadowPlan.gongciToday 不存在，页面直接卡住像「点不动」。
+   变更 URL 是唯一能立刻让老缓存失效的办法；源码 index.html 保持不带版本，本地开发不受影响。 */
+function stampIndexAssets() {
+  const indexPath = path.join(OUT, 'index.html');
+  if (!fs.existsSync(indexPath)) return;
+  let html = fs.readFileSync(indexPath, 'utf8');
+  const assets = [
+    { attr: 'src', ref: 'app.js', file: 'app.js' },
+    { attr: 'src', ref: '/js/plan-engine.js', file: 'js/plan-engine.js' },
+    { attr: 'href', ref: 'vendor/remixicon/remixicon.css', file: 'vendor/remixicon/remixicon.css' },
+  ];
+  for (const a of assets) {
+    const fp = path.join(OUT, a.file);
+    if (!fs.existsSync(fp)) continue;
+    const ver = crypto.createHash('sha256').update(fs.readFileSync(fp)).digest('hex').slice(0, 10);
+    const from = `${a.attr}="${a.ref}"`;
+    const to = `${a.attr}="${a.ref}?v=${ver}"`;
+    html = html.split(from).join(to);
+  }
+  fs.writeFileSync(indexPath, html);
+}
+
 function main() {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
 
   for (const f of FILES) copy(path.join(ROOT, f), path.join(OUT, f));
+  stampIndexAssets();
 
   const url = process.env.SUPABASE_URL || '';
   const key = process.env.SUPABASE_KEY || process.env.SUPABASE_ANON_KEY || '';
@@ -117,7 +144,7 @@ function main() {
     const src = fs.readFileSync(p, 'utf8');
     const here = path.dirname(p);
     const refs = new Set();
-    for (const m of src.matchAll(/(?:src|href)=["']([^"'#?]+?\.(?:json|js|html|css))["']/g)) refs.add(m[1]);
+    for (const m of src.matchAll(/(?:src|href)=["']([^"'#?]+?\.(?:json|js|html|css))(?:\?[^"']*)?["']/g)) refs.add(m[1]);
     for (const m of src.matchAll(/get\(\s*["']([^"'#?]+?\.(?:json|js))\?/g)) refs.add(m[1]);
     for (const r of refs) checkRef(f, here, r);
   }

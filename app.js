@@ -267,6 +267,12 @@
     view.innerHTML = `<h1 class="pg-title">首页</h1><div class="home-banner" id="homeBanner"></div>${gcEntry}<div class="art-grid">${cards}</div>`;
     const gcOpenBtn = document.getElementById('gcOpen');
     if (gcOpenBtn) gcOpenBtn.addEventListener('click', () => { location.hash = '#/gongci'; });
+    // 整张攻词卡片都可点（不再只认右下角那颗按钮；点标题/说明/胶囊同样进攻词）。
+    const gcEntryEl = document.getElementById('gcEntry');
+    if (gcEntryEl) gcEntryEl.addEventListener('click', (e) => {
+      if (e.target && e.target.closest && e.target.closest('#gcOpen')) return;
+      location.hash = '#/gongci';
+    });
     // ⚠️ renderBanner 由 Task 4 定义；只跑 Task 3 时它还不存在 —— 必须守卫。
     if (window.APP3.renderBanner) window.APP3.renderBanner(document.getElementById('homeBanner'));
     // §5.4：数据页点了文章小卡 → 回首页把对应卡片高亮一下（不新开屏）。
@@ -536,6 +542,16 @@
 
   function renderGongci(view) {
     if (typeof dataReady === 'undefined' || !dataReady) { view.innerHTML = loadingHtml(); return; }
+    /* 旧缓存兜底：EdgeOne 曾把 /js/plan-engine.js 按一年强缓存；若浏览器混用了新 app.js + 旧引擎，
+       直接渲染会因 ShadowPlan.gongciToday 不存在抛错，页面卡在原地像「点不动」。给一个明确出口。 */
+    if (!window.ShadowPlan || typeof window.ShadowPlan.gongciToday !== 'function' || typeof window.ShadowPlan.gongciCloze !== 'function') {
+      view.innerHTML = '<div class="st-empty-start"><h1>攻词模式还没加载完整</h1>'
+        + '<p>页面脚本混到了旧缓存，点一下重新加载即可。</p>'
+        + '<button class="st-open-me" type="button" data-gc-reload>重新加载</button></div>';
+      const rb = view.querySelector('[data-gc-reload]');
+      if (rb) rb.addEventListener('click', () => location.reload());
+      return;
+    }
     const st = (typeof TASK !== 'undefined' && TASK.state) ? (TASK.state() || window.ShadowPlan.emptyState()) : window.ShadowPlan.emptyState();
     const today = window.ShadowPlan.gongciToday(st, { now: Date.now(), boundaryHour: GC_DAY_BOUNDARY, words: gcWords() });
     let phase = _gc.phase;
