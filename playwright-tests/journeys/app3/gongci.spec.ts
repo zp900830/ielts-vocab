@@ -168,6 +168,15 @@ function findSpotWords(n: number) {
   }
   return out;
 }
+function findNonSpotWords(n: number) {
+  const day = dayKeyNow();
+  const out: string[] = [];
+  for (let i = 0; i < 100000 && out.length < n; i++) {
+    const w = 'probe' + i;
+    if (!spotSelectedForDay(w, day)) out.push(w);
+  }
+  return out;
+}
 
 test.describe('攻词验证层 v3', () => {
   test('全流程：首页入口→全量词表→批量测一测→学一学多原句→原句挖空/申诉→完成页→导出/三档', async ({ page }) => {
@@ -202,9 +211,16 @@ test.describe('攻词验证层 v3', () => {
     await expect(screenCard.locator('[data-gc-speak="word"]')).toBeVisible();
     await expect(screenCard).toContainText('待测 5 词');
 
-    // 逐个模式：← 不认识；撤销上一步恢复待测与账本
+    // 逐个模式：← 不认识先闪正确答案 → 点击跳过 → 撤销上一步恢复待测与账本
     await page.keyboard.press('ArrowLeft');
     await expect(page.locator('[data-gc-stat="screen"]')).toHaveText('测一测 1/5');
+    const reveal = page.locator('[data-gc-card="screen-reveal"]');
+    await expect(reveal).toHaveAttribute('data-gc-reveal-kind', 'unknown');
+    await expect(reveal.locator('.gc-step-tag')).toHaveText('测一测 · 正确答案');
+    await expect(reveal).toContainText('你点了不认识');
+    await expect(reveal.locator('.gc-word')).toHaveText('accommodation');
+    await expect(reveal.locator('[data-gc-reveal-def]')).toHaveText('n. 住处；膳宿');
+    await reveal.locator('[data-gc-reveal-skip]').click();
     await expect(screenCard.locator('.gc-word')).toHaveText('reputation');
     await page.locator('[data-gc-undo]').click();
     await expect(page.locator('[data-gc-stat="screen"]')).toHaveText('测一测 0/5');
@@ -558,7 +574,11 @@ test.describe('攻词验证层 v3', () => {
     await expect(card.locator('.gc-step-tag')).toContainText('历史未验证');
     await expect(card.locator('.gc-word')).toHaveText('steam');
     await page.keyboard.press('ArrowLeft');
-    // 抽查未命中的历史词 → 记为不认识，进入学一学 → 挖空 → 回到空态并展示本批结果
+    // 记为不认识后先闪正确答案，Enter 跳过后进入学一学 → 挖空 → 回到空态并展示本批结果
+    const histReveal = page.locator('[data-gc-card="screen-reveal"]');
+    await expect(histReveal).toHaveAttribute('data-gc-reveal-kind', 'unknown');
+    await expect(histReveal.locator('[data-gc-reveal-def]')).toHaveText('n. 蒸汽');
+    await page.keyboard.press('Enter');
     await expect(page.locator('.gc-page')).toHaveAttribute('data-gc-phase', 'learn');
     await expect(page.locator('[data-gc-card="learn"] .gc-word')).toHaveText('steam');
     await page.locator('[data-gc-learn-next]').click();
@@ -570,6 +590,50 @@ test.describe('攻词验证层 v3', () => {
     await expect(page.locator('.gc-page')).toHaveAttribute('data-gc-phase', 'finish');
     await expect(page.locator('[data-gc-card="empty"]')).toContainText('上一批历史词：测 1 · 认识 0');
     await expect(page.locator('[data-gc-history]')).toHaveCount(0);
+  });
+
+  test('测一测逐个模式：认识与不认识都闪正确答案，可点击/按键跳过或 1 秒自动继续', async ({ page }) => {
+    const [wA, wB] = findNonSpotWords(2);
+    const vocab: Record<string, Record<string, string>> = {
+      [wA]: { p: 'proʊb', us: 'proʊb', m: 'n. 测试词甲', ex: `We saw ${wA} and ${wB} today.`, exZh: '我们今天看到了测试词甲和测试词乙。' },
+      [wB]: { p: 'proʊb', us: 'proʊb', m: 'n. 测试词乙', ex: `We saw ${wA} and ${wB} today.`, exZh: '我们今天看到了测试词甲和测试词乙。' },
+    };
+    const chapters = [{ title: '校园与文化', words: [wA, wB] }];
+    const sections = [{
+      title: '校园与文化', zh: '闪现测试',
+      paragraphs: [[`We saw [[${wA}:${wA}]] and [[${wB}:${wB}]] today.`]],
+      sentZh: [['我们今天看到了测试词甲和测试词乙。']],
+    }];
+    await fresh(page, { vocab, chapters, sections });
+    await seed(page, { todaySents: [0] });
+    await openGongci(page);
+    const screenCard = page.locator('[data-gc-card="screen"]');
+    await expect(screenCard.locator('.gc-word')).toHaveText(wA);
+
+    // 点「认识」→ 闪正确答案（关键词 + 释义），不点任何键 1 秒后自动进入下一词
+    await page.keyboard.press('ArrowRight');
+    const revealKnown = page.locator('[data-gc-card="screen-reveal"]');
+    await expect(revealKnown).toHaveAttribute('data-gc-reveal-kind', 'known');
+    await expect(revealKnown).toContainText('你点了认识');
+    await expect(revealKnown.locator('.gc-step-tag')).toHaveText('测一测 · 正确答案');
+    await expect(revealKnown.locator('.gc-word')).toHaveText(wA);
+    await expect(revealKnown.locator('[data-gc-reveal-def]')).toHaveText('n. 测试词甲');
+    await expect(page.locator('[data-gc-stat="screen"]')).toHaveText('测一测 1/2');
+    await expect(page.locator('[data-gc-card="screen"] .gc-word')).toHaveText(wB, { timeout: 3000 });
+
+    // 点「不认识」→ 同样闪正确答案；按 Enter 立刻跳过进入学一学
+    await page.keyboard.press('ArrowLeft');
+    const revealUnknown = page.locator('[data-gc-card="screen-reveal"]');
+    await expect(revealUnknown).toHaveAttribute('data-gc-reveal-kind', 'unknown');
+    await expect(revealUnknown).toContainText('你点了不认识');
+    await expect(revealUnknown.locator('[data-gc-reveal-def]')).toHaveText('n. 测试词乙');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.gc-page')).toHaveAttribute('data-gc-phase', 'learn');
+    await expect(page.locator('[data-gc-card="learn"] .gc-word')).toHaveText(wB);
+
+    const evs = await page.evaluate(() => TASK.events());
+    expect(evs.some((e: any) => e.type === 'screen_known' && e.w === wA)).toBe(true);
+    expect(evs.some((e: any) => e.type === 'screen_unknown' && e.w === wB)).toBe(true);
   });
 
   test('薄弱词正文橙色下划线、词弹窗加入攻词、攻词卡看原句跳转高亮', async ({ page }) => {

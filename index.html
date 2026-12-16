@@ -3578,6 +3578,20 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
   .gc-auto-btn i { font-size: 14px; }
   .gc-auto-btn.on { color: var(--accent-text); background: var(--accent-soft); }
   @media (hover: hover) { .gc-auto-btn:hover { background: var(--accent-soft); } }
+  /* 测一测逐个模式：点认识 / 不认识后闪一下正确答案 */
+  .gc-reveal-kind { font-size: 12.5px; font-weight: 700; color: var(--muted); margin: 2px 0 4px; }
+  .gc-reveal-card[data-gc-reveal-kind="known"] .gc-reveal-kind { color: var(--accent-text); }
+  .gc-reveal-card[data-gc-reveal-kind="unknown"] .gc-reveal-kind { color: var(--danger-ink); }
+  .gc-reveal-def { margin: 14px auto 0; max-width: 520px; font-size: 20px; font-weight: 700;
+    line-height: 1.5; color: var(--text); }
+  .gc-reveal-timer { height: 4px; width: 180px; max-width: 65%; margin: 18px auto 4px;
+    border-radius: 999px; background: var(--border); overflow: hidden; }
+  .gc-reveal-timer i { display: block; width: 100%; height: 100%; border-radius: inherit;
+    background: var(--accent-bright); transform-origin: left; animation: gcRevealBar 1s linear forwards; }
+  @keyframes gcRevealBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+  .gc-reveal-skip { display: block; width: 100%; min-height: 44px; padding: 0; border: none;
+    background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { .gc-reveal-timer i { animation: none; opacity: .35; } }
   /* 按钮反馈与键盘焦点 */
   .gc-page button, .gc-entry { -webkit-tap-highlight-color: transparent; touch-action: manipulation;
     transition: background-color .16s ease, border-color .16s ease, color .16s ease,

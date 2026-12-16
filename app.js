@@ -537,6 +537,7 @@
       screenMode: '', screenSource: 'today',
       screenStack: [],
       screenCurrent: '',
+      screenReveal: null,
       spotQueue: [], spotWord: '', spotFrom: '', spotSource: '',
       batchPage: 0, batchUnknown: {},
       historyWords: null, historyStats: null, historyResult: null,
@@ -547,7 +548,23 @@
     };
   }
   let _gc = gcFreshSession();
-  function gcResetSession() { _gc = gcFreshSession(); }
+  let _gcRevealTimer = null;
+  function gcScreenRevealCancel() {
+    if (_gcRevealTimer) { clearTimeout(_gcRevealTimer); _gcRevealTimer = null; }
+    _gc.screenReveal = null;
+  }
+  function gcScreenRevealDone() {
+    if (!_gc.screenReveal) return;
+    if (_gcRevealTimer) { clearTimeout(_gcRevealTimer); _gcRevealTimer = null; }
+    _gc.screenReveal = null;
+    _gc.screenCurrent = '';
+    let here = true;
+    try {
+      if (window.APP3 && typeof window.APP3.current === 'function' && window.APP3.current() !== 'gongci') here = false;
+    } catch (e) {}
+    if (here) gcRerender();
+  }
+  function gcResetSession() { gcScreenRevealCancel(); _gc = gcFreshSession(); }
   function gcRerender() {
     const view = document.getElementById('appView');
     if (view) renderGongci(view);
@@ -651,6 +668,27 @@
       ${added}
     </div>
     ${pending.length > 100 && mode === 'one' ? '<p class="gc-hint-soft">超过 100 词，推荐切到「批量 20」，一次勾不认识的一键入账。</p>' : ''}`;
+  }
+
+  function gcScreenRevealHtml(today) {
+    const r = _gc.screenReveal || {};
+    const w = r.word || '';
+    _gc.currentWord = w;
+    const info = gcInfo(w);
+    const phon = gcUsPhon(info);
+    const label = r.kind === 'known' ? '你点了认识' : '你点了不认识';
+    return `<section class="gc-card gc-center gc-reveal-card" data-gc-card="screen-reveal" data-gc-reveal-kind="${r.kind === 'known' ? 'known' : 'unknown'}">
+      <div class="gc-screen-bar">
+        <span class="gc-step-tag">测一测 · 正确答案</span>
+        <button type="button" class="gc-ghost gc-undo" data-gc-undo>撤销上一步</button>
+      </div>
+      <div class="gc-reveal-kind">${label}</div>
+      <div class="gc-word">${esc(w)}</div>
+      <div class="gc-phon"><span class="gc-ipa">${esc(phon)}</span>${gcVoiceBtn()}</div>
+      <div class="gc-reveal-def" data-gc-reveal-def>${esc(info.m || '暂无释义')}</div>
+      <div class="gc-reveal-timer" aria-hidden="true"><i></i></div>
+      <button type="button" class="gc-reveal-skip" data-gc-reveal-skip>点击任意处继续</button>
+    </section>`;
   }
 
   function gcScreenOneHtml(today, pending) {
@@ -1032,9 +1070,16 @@
     const today = gcTodayInfo();
     if (!today) { view.innerHTML = loadingHtml(); return; }
     if (today.paused) {
-      gcAutoCancel();
+      gcAutoCancel(); gcScreenRevealCancel();
       view.innerHTML = `<div class="gc-page" data-gc-phase="paused">${gcHeaderHtml(today)}${gcPausedHtml(today)}</div>`;
       gcBindEvents(view, 'paused', today);
+      return;
+    }
+    if (_gc.screenReveal) {
+      const card = gcScreenRevealHtml(today);
+      const src = _gc.screenReveal.source || _gc.screenSource || 'today';
+      view.innerHTML = `<div class="gc-page" data-gc-phase="screen" data-gc-screen-source="${esc(src)}" data-gc-reveal="1">${gcHeaderHtml(today)}${card}</div>`;
+      gcBindEvents(view, 'screen', today);
       return;
     }
     const phase = gcResolvePhase(today);
@@ -1196,11 +1241,17 @@
     _gc.screenCurrent = '';
     _gc.phase = 'auto';
     if (src === 'history' && (!_gc.historyWords || !_gc.historyWords.length)) gcEndHistoryBatch();
+    // 逐个模式：认识 / 不认识都先闪一下正确答案（词 + 音标 + 释义），1 秒后自动进入下一步；
+    // 点击任意处或按任意方向键 / Enter 可立刻跳过。10% 抽查走挖空，不闪答案以免泄题。
+    _gc.screenReveal = { word: w, kind: kind, source: src };
+    if (_gcRevealTimer) clearTimeout(_gcRevealTimer);
+    _gcRevealTimer = setTimeout(() => { _gcRevealTimer = null; gcScreenRevealDone(); }, 1000);
     gcRerender();
   }
 
   function gcUndo() {
     if (!_gc.screenStack || !_gc.screenStack.length) return;
+    gcScreenRevealCancel();
     const item = _gc.screenStack.pop();
     try {
       if (typeof TASK !== 'undefined' && TASK.gongciPush) TASK.gongciPush('screen_undo', item.w, { kind: 'undo' });
@@ -1408,6 +1459,12 @@
     });
     const undoBtn = view.querySelector('[data-gc-undo]');
     if (undoBtn) undoBtn.addEventListener('click', gcUndo);
+    const revealCard = view.querySelector('[data-gc-card="screen-reveal"]');
+    if (revealCard) revealCard.addEventListener('click', (e) => {
+      const t = e.target;
+      if (t && t.closest && t.closest('[data-gc-undo], [data-gc-speak]')) return;
+      gcScreenRevealDone();
+    });
     view.querySelectorAll('input[data-gc-batch-unknown]').forEach((cb) => {
       cb.addEventListener('change', () => {
         const w = cb.getAttribute('data-gc-batch-unknown');
@@ -1453,7 +1510,7 @@
       });
     });
     const pauseOpen = view.querySelector('[data-gc-pause-open]');
-    if (pauseOpen) pauseOpen.addEventListener('click', () => { _gc.pauseOpen = !_gc.pauseOpen; gcRerender(); });
+    if (pauseOpen) pauseOpen.addEventListener('click', () => { gcScreenRevealCancel(); _gc.pauseOpen = !_gc.pauseOpen; gcRerender(); });
     const pCancel = view.querySelector('[data-gc-pause-cancel]');
     if (pCancel) pCancel.addEventListener('click', () => { _gc.pauseOpen = false; gcRerender(); });
     view.querySelectorAll('[data-gc-pause-delta]').forEach((btn) => {
@@ -1505,6 +1562,13 @@
       const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
       const inField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
       const phaseAttr = page.getAttribute('data-gc-phase');
+      if (_gc.screenReveal) {
+        if (!inField && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar')) {
+          e.preventDefault(); e.stopPropagation();
+          gcScreenRevealDone();
+        }
+        return;
+      }
       if (phaseAttr === 'screen' && !inField) {
         const t = gcTodayInfo();
         const pending = gcScreenPending(t);
