@@ -3623,6 +3623,70 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
     .gc-batch-submit-line .gc-primary { padding: 0 14px; font-size: 14px; min-height: 44px; }
     .gc-finish-main-actions .gc-primary, .gc-finish-main-actions .gc-ghost { min-height: 44px; }
   }
+  /* ---- v3 修正 v2：认义优先 / 词价值分档 / 跳过与不学出口 ---- */
+  .gc-tier { display: inline-flex; align-items: center; justify-content: center; margin: 0 auto 8px;
+    padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.5;
+    border: 1px solid var(--border); color: var(--muted); background: var(--bg); white-space: nowrap; }
+  .gc-tier-prod { color: var(--accent-text); border-color: var(--accent-line); background: var(--accent-soft); }
+  .gc-tier-low { color: var(--danger-ink); border-color: var(--note-line); background: var(--note-soft); }
+  .gc-b-tier { margin: 0; padding: 0 6px; font-size: 9.5px; line-height: 1.45; }
+  .gc-exits { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .gc-exits .gc-ghost { min-height: 44px; padding: 0 14px; font-size: 12.5px; }
+  .gc-exclude-btn { color: var(--danger-ink); border-color: rgba(224,122,95,.38); }
+  @media (hover: hover) { .gc-exclude-btn:hover { background: var(--note-soft); border-color: var(--note-line); } }
+  .gc-skip-btn { color: var(--muted); }
+  .gc-spell-toggle { min-height: 44px; font-size: 12px; color: var(--muted); }
+  .gc-spell-toggle.on { color: var(--accent-text); background: var(--accent-soft); }
+  .gc-quiz-vocab { display: flex; flex-direction: column; align-items: center; margin-top: 2px; }
+  .gc-quiz-vocab .gc-word { font-size: clamp(28px, 7vw, 38px); }
+  .gc-quiz-sent { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--bg);
+    border: 1px solid var(--border); font-family: var(--serif); font-size: 16px; line-height: 1.6;
+    color: var(--text); text-align: left; }
+  .gc-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  .gc-option { min-height: 52px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font: inherit; font-size: 14px; font-weight: 600;
+    line-height: 1.45; text-align: left; cursor: pointer; display: flex; align-items: center; }
+  @media (hover: hover) { .gc-option:hover { background: var(--accent-soft); border-color: var(--accent-line); } }
+  .gc-option:active { transform: scale(.985); }
+  .gc-excluded-list { margin: 8px 0; text-align: left; font-size: 12px; color: var(--muted); }
+  .gc-excluded-list summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
+    color: var(--accent-text); font-weight: 600; }
+  .gc-excluded-items { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 8px; }
+  .gc-excluded-item { display: inline-flex; align-items: center; gap: 2px; padding: 1px 4px 1px 9px;
+    border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); }
+  .gc-excluded-item .gc-linkbtn { min-height: 44px; padding: 0 8px; font-size: 11.5px; }
+  .gc-excluded-panel { border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px;
+    background: var(--card); margin-bottom: 10px; text-align: left; }
+  .gc-undo-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+    padding: 6px 12px; margin-bottom: 10px; border-radius: 12px; background: var(--accent-soft);
+    border: 1px solid var(--accent-line); color: var(--text); font-size: 12.5px; line-height: 1.5; }
+  .gc-low-removed { margin: 8px 0; padding: 9px 12px; border-radius: 12px; background: var(--bg);
+    border: 1px solid var(--border); font-size: 12px; color: var(--muted); line-height: 1.6; text-align: left; }
+  .gc-low-removed b { color: var(--text); font-weight: 600; }
+  .gc-low-removed .gc-ghost { margin-top: 6px; min-height: 44px; font-size: 12px; }
+  .gc-skip-incomplete { margin: 4px 0; padding: 7px 10px; border-radius: 10px; background: var(--note-soft);
+    border: 1px solid var(--note-line); color: var(--danger-ink); font-size: 12px; line-height: 1.55; text-align: left; }
+  .gc-legacy-note { margin: 8px 0; padding: 8px 11px; border-radius: 12px; background: var(--accent-soft);
+    border: 1px dashed var(--accent-line); color: var(--text); font-size: 12px; line-height: 1.6; text-align: left; }
+  .gc-skip-note { margin: 10px 0 0; font-size: 12px; color: var(--note-text); background: var(--note-bg);
+    border-radius: 10px; padding: 7px 11px; line-height: 1.55; }
+  .gc-b-mark-excl { color: var(--danger-ink); }
+  .gc-b-row.is-excluded { opacity: .62; border-color: var(--note-line); background: var(--note-soft); }
+  .gc-b-row.is-excluded .gc-b-word { text-decoration: line-through; text-decoration-color: var(--muted); }
+  .gc-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (min-width: 701px) { .gc-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 700px) {
+    .gc-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gc-options { grid-template-columns: 1fr; }
+    .gc-option { min-height: 48px; }
+    .gc-quiz-sent { font-size: 15px; }
+    .gc-b-tier { display: none; }
+  }
+  body.dark .gc-quiz-sent, body.dark .gc-option, body.dark .gc-low-removed,
+  body.dark .gc-excluded-item, body.dark .gc-tier { background: var(--bg); border-color: var(--border); }
+  body.dark .gc-tier-prod { background: var(--accent-soft); border-color: var(--accent-line); }
+  body.dark .gc-tier-low { background: var(--note-bg); border-color: var(--border); }
+  body.dark .gc-excluded-panel { background: var(--card); border-color: var(--border); }
   @media (prefers-reduced-motion: reduce) {
     .gc-page button, .gc-entry { transition: none !important; }
     .gc-page button:active, .gc-entry:active { transform: none !important; }
@@ -3954,13 +4018,14 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
       let SECTIONS = [];
       let VOCAB = {};
       let CHAPTERS = [];
+      let WORD_TIERS = {};   // 词汇价值分档（data/word-tiers.json，独立数据文件驱动）
       let COLLOCS = [];      // 词伙表（data/collocations.json，首次进 #/collocations 才拉）
       let SENT_RAW = [];
       let dataReady = false;
       /* 数据缓存版本：必须等于 data/ 三个 JSON 的内容哈希，由 scripts/validate_data.py 校验。
          不写它，iOS Safari 会按 Last-Modified 启发式缓存 —— 课文改了、词表没改，句序与词表就会错位。
          改了数据忘了 bump 会直接让门禁 FAIL，而不是静默服务旧数据。 */
-      const SHADOW_DATA_VER = "e39f89c1b4";
+      const SHADOW_DATA_VER = "38c4631ffb";
       async function loadData() {
         if (dataReady) return;
         const art = document.getElementById('art');
@@ -3979,12 +4044,13 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
         throw lastErr;
         }
         try {
-          const [s, v, c] = await Promise.all([
+          const [s, v, c, wt] = await Promise.all([
             get('/data/sections.json?v=' + SHADOW_DATA_VER, '文章数据'),
             get('/data/vocab.json?v=' + SHADOW_DATA_VER, '词汇数据'),
-            get('/data/chapters.json?v=' + SHADOW_DATA_VER, '章节数据')
+            get('/data/chapters.json?v=' + SHADOW_DATA_VER, '章节数据'),
+            get('/data/word-tiers.json?v=' + SHADOW_DATA_VER, '词价值分档')
           ]);
-          SECTIONS = s; VOCAB = v; CHAPTERS = c;
+          SECTIONS = s; VOCAB = v; CHAPTERS = c; WORD_TIERS = wt || {};
           SENT_RAW.length = 0;
           SECTIONS.forEach(sec => sec.paragraphs.forEach(p => p.forEach(t => SENT_RAW.push(t))));
           dataReady = true;
@@ -4269,7 +4335,9 @@ let listenOn = false;
     if (!st || !st.gongci || !window.ShadowPlan || typeof window.ShadowPlan.gongciIsWeak !== 'function') return null;
     if (st === _gcWeakStRef) return _gcWeakSetCache;
     const set = {};
-    Object.keys(st.gongci).forEach(function (w) { if (window.ShadowPlan.gongciIsWeak(st, w)) set[w] = 1; });
+    Object.keys(st.gongci).forEach(function (w) {
+      if (window.ShadowPlan.gongciIsWeak(st, w, { tierOf: function (x) { return (typeof WORD_TIERS !== 'undefined' && WORD_TIERS[x]) || 'rec'; } })) set[w] = 1;
+    });
     _gcWeakStRef = st; _gcWeakSetCache = set;
     return set;
     } catch (e) { return null; }
@@ -8873,7 +8941,9 @@ let listenOn = false;
         return !!e && (e.type === 'screen_known' || e.type === 'screen_unknown' ||
           e.type === 'screen_undo' || e.type === 'cloze_correct' || e.type === 'cloze_wrong' ||
           e.type === 'cloze_appeal' || e.type === 'gongci_add' || e.type === 'gongci_target' ||
-          e.type === 'gongci_pause' || e.type === 'gongci_resume');
+          e.type === 'gongci_pause' || e.type === 'gongci_resume' ||
+          e.type === 'gongci_skip' || e.type === 'gongci_exclude' ||
+          e.type === 'gongci_include' || e.type === 'gongci_rectify');
       }
       function compactEvents(events) {
         const seenContact = Object.create(null), lastDayplan = Object.create(null), lastDaystart = Object.create(null);
@@ -8935,6 +9005,7 @@ let listenOn = false;
       const GC_ACTIONS = {
         screen_known: 1, screen_unknown: 1, screen_undo: 1, cloze_correct: 1, cloze_wrong: 1,
         cloze_appeal: 1, gongci_add: 1, gongci_target: 1, gongci_pause: 1, gongci_resume: 1,
+        gongci_skip: 1, gongci_exclude: 1, gongci_include: 1, gongci_rectify: 1,
       };
       const GC_NO_WORD = { gongci_target: 1, gongci_pause: 1, gongci_resume: 1 };
       function gongciPush(type, word, extra) {
@@ -8976,6 +9047,17 @@ let listenOn = false;
         const target = ShadowPlan.clampGongciTarget(n);
         push2({ type: 'gongci_target', ts: Date.now(), day: day2(), to: target });
         return target;
+      }
+      /* 历史拼写误判纠偏（攻词 v2）：扫描事件流，仅对“最后一条状态事件是旧版无 mode 的拼写失败”
+         的词追加一条确定性 gongci_rectify 事件；原事件保留不改写，重放按追加事件派生。
+         不猜认识/不认识，只撤回到未验证待认义复测。两台设备各自运行会生成同一个 eventId，幂等去重。 */
+      function gongciRectifyLegacy() {
+        if (!ROOT2) loadRoot();
+        if (!ROOT2 || !Array.isArray(ROOT2.events)) return { added: 0, words: [] };
+        const add = ShadowPlan.gongciLegacyRectifications(ROOT2.events);
+        if (!add.length) return { added: 0, words: [] };
+        push2Many(add);
+        return { added: add.length, words: add.map(function (e) { return e.w; }) };
       }
 
       /* ---------- 事件流上云：只传事实，计划不上传（PRD §12） ----------
@@ -9082,6 +9164,7 @@ let listenOn = false;
             recompute2(); _cachedPlan = null;
             /* 别机发的「今日起点」在这里落地（2026-10-09）：桌面设了起点，手机拉到事件即跟。 */
             try { applyDaystartEvents(); } catch (e) {}
+            try { gongciRectifyLegacy(); } catch (e) {}
             try {
               if (location.hash === '#/gongci' && window.APP3 && window.APP3.route) window.APP3.route();
             } catch (e) {}
@@ -9315,6 +9398,7 @@ let listenOn = false;
           totalSents: SENT_RAW.length, boundaryHour: b, plan: ROOT2.plan,
           scope: scope,
           linear: _linear,
+          tierOf: function (w) { return (typeof WORD_TIERS !== 'undefined' && WORD_TIERS[w]) || 'rec'; },
         });
         _cachedDay = d; _cachedArticle = currentArticle; _cachedManual = _mkey;
         return _cachedPlan;
@@ -12099,6 +12183,7 @@ let listenOn = false;
       function init() {
         loadPlan(); loadProg();
         try { loadRoot(); } catch (e) { dlog('root-load-fail', (e && e.message) || e); }
+        try { gongciRectifyLegacy(); } catch (e) { dlog('gongci-rectify-fail', (e && e.message) || e); }
         if (plan) {
           buildQueue();
           updateBtn();
@@ -12184,7 +12269,10 @@ let listenOn = false;
         get progress() { return prog; },
         recordRep, buildQueue, updateMarkers, updateBtn, paintLighting,
         loadRoot, todayPlan, state: () => ROOT2 && ROOT2.state, events: () => (ROOT2 && ROOT2.events) || [],
-        gongciPush, gongciPushMany, gongciSetTarget,
+        gongciPush, gongciPushMany, gongciSetTarget, gongciRectifyLegacy,
+        gongciSkip: function (word, kind, extra) { return gongciPush('gongci_skip', word, Object.assign({ kind: kind || 'screen' }, extra || {})); },
+        gongciExclude: function (word, kind) { return gongciPush('gongci_exclude', word, { kind: kind || 'one' }); },
+        gongciInclude: function (word) { return gongciPush('gongci_include', word, { kind: 'undo' }); },
         gongciPause: function (days) { return gongciPush('gongci_pause', null, { days: ShadowPlan.clampPauseDays(days) }); },
         gongciResume: function () { return gongciPush('gongci_resume', null, {}); },
         pendingEvents, cloudPush, cloudPull, cloudSync, retrySync, syncHintText,
