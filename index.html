@@ -425,6 +425,24 @@
   /* 长表转置后一个维度占两三行，靠这条小标题分块；不加分隔就是一堵平铺的十二行墙 */
   .cmp-card .nb-dim td, #lcDrawer .cmp .nb-dim td { font-weight: 700; background: rgba(12,156,116,.10); padding: 5px 7px; }
   .cmp-card .nb-summary, #lcDrawer .cmp .nb-summary { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); color: var(--accent-text); font-weight: 600; font-size: 12px; }
+  /* 新辨析卡（2026-12）：一句引入 + 单词 / 用法特点 / 常见场景 三列表 + 补充要点 */
+  .cmp-card .nb-lead, #lcDrawer .cmp .nb-lead { margin: 2px 0 6px; color: var(--ink2); font-size: 12.5px; line-height: 1.55; }
+  .cmp-card .nb-cmp, #lcDrawer .cmp .nb-cmp { table-layout: fixed; }
+  .cmp-card .nb-cmp th:nth-child(1), #lcDrawer .cmp .nb-cmp th:nth-child(1) { width: 20%; }
+  .cmp-card .nb-cmp th:nth-child(2), #lcDrawer .cmp .nb-cmp th:nth-child(2) { width: 37%; }
+  .cmp-card .nb-cmp th:nth-child(3), #lcDrawer .cmp .nb-cmp th:nth-child(3) { width: 43%; }
+  @media (max-width: 700px) {
+    .cmp-card .nb-cmp th:nth-child(1), #lcDrawer .cmp .nb-cmp th:nth-child(1) { width: 25%; }
+    .cmp-card .nb-cmp th:nth-child(2), #lcDrawer .cmp .nb-cmp th:nth-child(2) { width: 35%; }
+    .cmp-card .nb-cmp th:nth-child(3), #lcDrawer .cmp .nb-cmp th:nth-child(3) { width: 40%; }
+  }
+  .cmp-card .nb-cmp .nb-tw, #lcDrawer .cmp .nb-cmp .nb-tw { white-space: normal; overflow-wrap: anywhere; }
+  .cmp-card .nb-cmp .nb-tw .nb-tp, #lcDrawer .cmp .nb-cmp .nb-tw .nb-tp { display: block; font-weight: 400; color: var(--muted); font-size: 10.5px; line-height: 1.35; margin-top: 1px; overflow-wrap: anywhere; }
+  .cmp-card .nb-cmp .nb-ps, #lcDrawer .cmp .nb-cmp .nb-ps { font-weight: 600; color: var(--ink2); }
+  .cmp-card .nb-notes, #lcDrawer .cmp .nb-notes { margin-top: 7px; color: var(--ink2); font-size: 12px; line-height: 1.55; }
+  .cmp-card .nb-notes-h, #lcDrawer .cmp .nb-notes-h { font-weight: 700; color: var(--text); }
+  .cmp-card .nb-notes ul, #lcDrawer .cmp .nb-notes ul { margin: 2px 0 0; padding-left: 1.2em; list-style: disc; }
+  .cmp-card .nb-notes li, #lcDrawer .cmp .nb-notes li { margin: 2px 0; }
   body.dark .cmp-card { border-color: var(--border); }
   body.dark .cmp-card .nb-table td, body.dark .cmp-card .nb-table th, body.dark #lcDrawer .cmp .nb-table td, body.dark #lcDrawer .cmp .nb-table th { border-color: var(--border); }
   body.dark .cmp-card .nb-table th, body.dark .cmp-card .nb-tl, body.dark #lcDrawer .cmp .nb-table th, body.dark #lcDrawer .cmp .nb-tl { background: rgba(16,180,135,.1); }
@@ -3650,7 +3668,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
       /* 数据缓存版本：必须等于 data/ 三个 JSON 的内容哈希，由 scripts/validate_data.py 校验。
          不写它，iOS Safari 会按 Last-Modified 启发式缓存 —— 课文改了、词表没改，句序与词表就会错位。
          改了数据忘了 bump 会直接让门禁 FAIL，而不是静默服务旧数据。 */
-      const SHADOW_DATA_VER = "e39f89c1b4";
+      const SHADOW_DATA_VER = "a58c480708";
       async function loadData() {
         if (dataReady) return;
         const art = document.getElementById('art');
@@ -4041,14 +4059,22 @@ let listenOn = false;
     function renderCompareTable(note) {
     const items = note.items || [];
     let html = '';
+    const lead = cmpCleanText(note.title);
+    if (lead) html += `<div class="nb-lead">${esc(lead)}</div>`;
     if (items.length) {
-      html += `<table class="nb-table">`;
+      html += `<table class="nb-table nb-cmp"><thead><tr><th class="nb-thw">单词</th><th>用法特点</th><th>常见场景</th></tr></thead><tbody>`;
       for (const it of items) {
       const pos = cmpCleanText(it.pos), sense = cmpCleanSense(it.pos, it.sense);
-      const scene = cmpCleanText(it.scene), eg = cmpCleanText(it.eg);
-      html += `<tr><td class="nb-tw">${esc(it.w)} <span class="nb-tp">${esc(it.p || '')}</span></td><td class="nb-tm">${esc(pos)}${pos && sense ? ' ' : ''}${esc(sense)}</td><td class="nb-tc">${esc(cmpCleanText(it.core))}${scene ? `<br><span class="nb-scene">🎬 ${esc(scene)}</span>` : ''}${eg ? `<br><span class="nb-scene">${esc(eg)}</span>` : ''}</td></tr>`;
+      const core = cmpCleanText(it.core), scene = cmpCleanText(it.scene), eg = cmpCleanText(it.eg);
+      html += `<tr><td class="nb-tw">${esc(it.w)}<span class="nb-tp">${esc(it.p || '')}</span></td>` +
+        `<td class="nb-tc"><span class="nb-ps">${esc(pos)}${pos && sense ? ' ' : ''}${esc(sense)}</span>${core ? `<br>${esc(core)}` : ''}</td>` +
+        `<td class="nb-tc">${esc(scene)}${eg ? `<br><span class="nb-scene">例：${esc(eg)}</span>` : ''}</td></tr>`;
       }
-      html += `</table>`;
+      html += `</tbody></table>`;
+    }
+    if (Array.isArray(note.notes) && note.notes.length) {
+      html += `<div class="nb-notes"><span class="nb-notes-h">补充：</span><ul>` +
+        note.notes.map(n => `<li>${esc(cmpCleanText(n))}</li>`).join('') + `</ul></div>`;
     }
     if (note.diff && note.diff.length) {
       // 词列以成员表为准，再补上 diff 里出现过的键。只看 diff[0] 会踩坑：
@@ -4076,7 +4102,7 @@ let listenOn = false;
       }
       html += `</table>`;
     }
-    if (note.summary) html += `<span class="nb-summary">${esc(cmpCleanText(note.summary))}</span>`;
+    if (note.summary && !(Array.isArray(note.notes) && note.notes.length)) html += `<span class="nb-summary">${esc(cmpCleanText(note.summary))}</span>`;
     return html;
     }
     function renderCompareNote(note, open) {

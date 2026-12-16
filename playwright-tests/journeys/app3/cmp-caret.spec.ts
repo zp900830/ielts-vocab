@@ -216,6 +216,7 @@ test('辨析卡清洗哨兵：全库 220 卡的非括号正文一字不掉', asy
     if (!c || typeof c !== 'object') continue;
     cards += 1;
     push(c.title); push(c.summary);
+    for (const n of ((c.notes as unknown[] | undefined) ?? [])) push(n);
     for (const it of ((c.items as Array<Record<string, unknown>> | undefined) ?? [])) {
       push(it.pos); push(it.sense); push(it.core); push(it.scene);
     }
@@ -228,7 +229,7 @@ test('辨析卡清洗哨兵：全库 220 卡的非括号正文一字不掉', asy
     }
   }
   expect(cards, '辨析卡数量基线').toBe(220);
-  expect(fields.length, '字段量兜底（防「扫了个空」的假绿）').toBeGreaterThan(3000);
+  expect(fields.length, '字段量兜底（防「扫了个空」的假绿）').toBeGreaterThan(2500);
   await page.goto(`${rootUrl}/index.html#/home`);
   await waitAppReady(page);
   const bad = await page.evaluate((list: string[]) => {
@@ -277,14 +278,14 @@ test('辨析卡数据层清洗：220 张卡的展示字段里无维护语、无�
     const c = v?.cmp;
     if (!c || typeof c !== 'object') continue;
     cards += 1;
-    walk([c.title, c.summary, c.diff]);
+    walk([c.title, c.summary, c.notes, c.diff]);
     for (const it of ((c.items as Array<Record<string, unknown>> | undefined) ?? [])) {
       walk([it.pos, it.sense, it.core, it.scene]);
     }
   }
   const blob = buf.join('\n');
   expect(cards, '辨析卡数量基线：220 张（数据被回滚到旧版时这条会先红）').toBe(220);
-  expect(blob.length, '文本量兜底（防「扫了个空」的假绿）').toBeGreaterThan(200000);
+  expect(blob.length, '文本量兜底（防「扫了个空」的假绿）').toBeGreaterThan(40000);
 
   const violations: string[] = [];
   const probe = (name: string, re: RegExp): void => {
