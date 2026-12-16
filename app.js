@@ -444,15 +444,19 @@
   function gcGuideDismissed() {
     try { return localStorage.getItem('ielts.gc.guide.v3') === '1'; } catch (e) { return false; }
   }
-  function gcGuideHtml() {
+  function gcGuideHtml(phase) {
     if (gcGuideDismissed()) return '';
+    if (phase === 'finish' || phase === 'paused' || phase === 'empty') return '';
     return `<section class="gc-guide" aria-label="攻词怎么用">
+      <div class="gc-guide-head">
+        <span class="gc-guide-title"><i class="ri-lightbulb-flash-line" aria-hidden="true"></i>三步用法</span>
+        <button type="button" class="gc-guide-close" data-gc-guide-close aria-label="关闭用法引导">知道了</button>
+      </div>
       <ol>
-        <li>先刷句，再来攻今天读过的词；没刷句时测的是昨天/到期词。</li>
-        <li>测一测只点认识 / 不认识，不认识的才学一学、才挖空。</li>
-        <li>答对隔 1 / 2 / 4 / 7 / 15 / 30 天复习，答错 1 天后再来。</li>
+        <li>先刷句，再来攻今天读过的词；没刷句时测的是昨天 / 到期词。</li>
+        <li>测一测点认识 / 不认识，不认识的才学、才挖空。</li>
+        <li>答对隔 1 / 2 / 4 / 7 / 15 / 30 天复习，答错 1 天后重来。</li>
       </ol>
-      <button type="button" class="gc-ghost" data-gc-guide-close>知道了</button>
     </section>`;
   }
 
@@ -509,7 +513,7 @@
 
   function gcHeaderHtml(today) {
     const reviewTxt = today.paused
-      ? `暂停中 · 至 ${today.pauseUntilDay}`
+      ? `暂停中 · 剩 ${today.pauseLeftDays} 天`
       : `今日复习 ${today.reviewDone}/${today.reviewTotal}` + (today.reviewDeferred > 0 ? ` · 顺延 ${today.reviewDeferred}` : '');
     /* 分母 = 今日全量 − 跳过：包含正在复习轮里接手的重叠词，完成后自然变成已测。 */
     const testedDen = Math.max(0, today.totalWords - today.skippedCount);
@@ -535,7 +539,6 @@
         ${today.paused ? '' : '<button type="button" class="gc-linkbtn" data-gc-pause-open><i class="ri-pause-circle-line" aria-hidden="true"></i> 暂停</button>'}
       </span>
     </div>
-    ${(!today.paused && today.sentencesDone === 0 && today.totalWords === 0) ? '<p class="gc-hint-soft">先刷句再攻词效果更好；当前展示的是昨天 / 到期词，不会阻拦你。</p>' : ''}
     ${pauseEditor}`;
   }
 
@@ -605,25 +608,31 @@
     let page = Math.max(0, Math.min(_gc.batchPage || 0, totalPages - 1));
     _gc.batchPage = page;
     const rowsWords = pending.slice(page * pageSize, page * pageSize + pageSize);
+    let checkedCount = 0;
     const rows = rowsWords.map((w) => {
       const info = gcInfo(w);
       const checked = !!_gc.batchUnknown[w];
+      if (checked) checkedCount++;
       return `<label class="gc-b-row${checked ? ' is-unknown' : ''}" data-gc-batch-row="${esc(w)}">
         <span class="gc-b-main"><b class="gc-b-word">${esc(w)}</b><span class="gc-b-phon">${esc(gcUsPhon(info))}</span></span>
         <span class="gc-b-mark"><input type="checkbox" class="gc-b-check" data-gc-batch-unknown="${esc(w)}"${checked ? ' checked' : ''} aria-label="标记不认识：${esc(w)}"><span>不认识</span></span>
       </label>`;
     }).join('');
-    return `<section class="gc-card" data-gc-card="screen" data-gc-screen-mode="batch">
-      ${gcScreenBarHtml(today, pending)}
-      <p class="gc-hint-soft">默认都算「认识」，只勾选不认识的；一页 ${rowsWords.length} 词，一次提交入账。</p>
-      <div class="gc-batch" role="group" aria-label="批量测一测词表">${rows}</div>
-      <div class="gc-batch-nav">
+    const navHtml = totalPages > 1 ? `<div class="gc-batch-nav">
         <button type="button" class="gc-ghost" data-gc-batch-prev${page <= 0 ? ' disabled' : ''}>上一页</button>
         <span data-gc-batch-page>第 ${page + 1}/${totalPages} 页</span>
         <button type="button" class="gc-ghost" data-gc-batch-next${page >= totalPages - 1 ? ' disabled' : ''}>下一页</button>
-      </div>
-      <div class="gc-actions">
-        <button type="button" class="gc-primary" data-gc-batch-submit>提交本页（${rowsWords.length} 词）</button>
+      </div>` : '';
+    return `<section class="gc-card" data-gc-card="screen" data-gc-screen-mode="batch">
+      ${gcScreenBarHtml(today, pending)}
+      <p class="gc-hint-soft">默认认识，只勾不认识的；提交本页一次入账。</p>
+      <div class="gc-batch" role="group" aria-label="批量测一测词表">${rows}</div>
+      <div class="gc-batch-foot">
+        ${navHtml}
+        <div class="gc-batch-submit-line">
+          <span class="gc-batch-count" data-gc-batch-count aria-live="polite">已勾 ${checkedCount} 个不认识</span>
+          <button type="button" class="gc-primary" data-gc-batch-submit>提交本页（${rowsWords.length} 词）</button>
+        </div>
       </div>
     </section>`;
   }
@@ -668,8 +677,9 @@
     const st = (typeof TASK !== 'undefined' && TASK.state) ? TASK.state() : null;
     const g = st ? window.ShadowPlan.gongciState(st, w) : null;
     const isLast = _gc.studyIdx >= _gc.studyBatch.length - 1;
+    const learnTag = `学一学 · ${_gc.studyIdx + 1}/${_gc.studyBatch.length}`;
     return `<section class="gc-card gc-center" data-gc-card="learn">
-      <span class="gc-step-tag">学一学</span>
+      <span class="gc-step-tag">${learnTag}</span>
       <button type="button" class="gc-word-btn gc-word" data-gc-speak="word">${esc(w)}</button>
       <div class="gc-phon"><span class="gc-ipa">${esc(phon)}</span>${gcVoiceBtn()}</div>
       ${info.m ? `<div class="gc-def">${esc(info.m)}</div>` : ''}
@@ -759,9 +769,16 @@
   function gcClozeCardHtml(phase, today, word) {
     const q = (_gc.feedback && _gc.feedback.question) || gcQuestionFor(word, today);
     let tag = '挖空填词';
-    if (phase === 'review') tag = '复习到期词';
-    else if (phase === 'weekly') tag = '周留存复测';
-    else if (phase === 'spot') tag = '抽查 · 10%';
+    if (phase === 'review') {
+      const rn = today && today.reviewTotal > 0 ? ` · ${Math.min(today.reviewDone + 1, today.reviewTotal)}/${today.reviewTotal}` : '';
+      tag = `复习到期词${rn}`;
+    } else if (phase === 'weekly') {
+      const wn = _gc.weeklyList && _gc.weeklyList.length ? ` · ${Math.min(_gc.weeklyPos + 1, _gc.weeklyList.length)}/${_gc.weeklyList.length}` : '';
+      tag = `周留存复测${wn}`;
+    } else if (phase === 'spot') tag = '抽查 · 10%';
+    else if (phase === 'cloze' && _gc.clozeList && _gc.clozeList.length) {
+      tag = `挖空填词 · ${Math.min(_gc.clozePos + 1, _gc.clozeList.length)}/${_gc.clozeList.length}`;
+    }
     let body;
     if (_gc.feedback) {
       body = gcFeedbackHtml(_gc.feedback, today, phase);
@@ -819,29 +836,36 @@
       <div class="gc-finish-badge" aria-hidden="true"><i class="ri-check-double-line"></i></div>
       <h2 class="gc-finish-title">今天完成了</h2>
       <p class="gc-finish-sub">今天到此为止，不无限追加新词；明天再来复习。</p>
+      <div class="gc-finish-hero">
+        <span class="gc-hero-label">真认识率</span>
+        <b class="gc-hero-rate" data-gc-sum="rate">${rateTxt}</b>
+        <span class="gc-hero-sub">${today.screenTestedCount > 0 ? `实测 ${today.screenTestedCount} 词里认识 ${today.screenKnownCount} 个` : '今天还没有实测词'}</span>
+      </div>
       <div class="gc-summary">
         <div class="gc-sum-item"><b data-gc-sum="sentences">${today.sentencesDone}</b><span>今日刷句</span></div>
         <div class="gc-sum-item"><b data-gc-sum="total">${today.totalWords}</b><span>全量测词</span></div>
-        <div class="gc-sum-item"><b data-gc-sum="tested">${today.screenTestedCount}</b><span>实测</span></div>
-        <div class="gc-sum-item"><b data-gc-sum="skipped">${today.skippedCount}</b><span>跳过</span></div>
-        <div class="gc-sum-item"><b data-gc-sum="rate">${rateTxt}</b><span>真认识率</span></div>
         <div class="gc-sum-item"><b data-gc-sum="known">${today.screenKnownCount}</b><span>认识</span></div>
         <div class="gc-sum-item"><b data-gc-sum="unknown">${today.screenUnknownCount}</b><span>新攻</span></div>
         <div class="gc-sum-item"><b data-gc-sum="correct">${today.correct}</b><span>填对</span></div>
         <div class="gc-sum-item"><b data-gc-sum="due-tomorrow">${today.dueTomorrow}</b><span>明日到期</span></div>
       </div>
       <div class="gc-finish-breakdown" data-gc-breakdown>
-        全量 ${today.totalWords} = 实测 ${today.screenTestedCount} + 跳过 ${today.skippedCount}（${skipBreak}）
-        · 真认识率分母只算实测 ${today.screenTestedCount} 词
+        <span>全量 ${today.totalWords} = 实测 <b data-gc-sum="tested">${today.screenTestedCount}</b> + 跳过 <b data-gc-sum="skipped">${today.skippedCount}</b></span>
+        <span class="gc-breakdown-detail">跳过构成：${skipBreak}</span>
+        <span>真认识率分母只算实测 ${today.screenTestedCount} 词</span>
       </div>
       ${deferred}
       <div class="gc-nextdue">下次复习：<b data-gc-nextdue>${esc(nextTxt)}</b></div>
       ${weeklyHtml || histHtml ? `<div class="gc-extra-actions">${weeklyHtml}${histHtml}</div>` : ''}
-      <div class="gc-actions gc-finish-actions">
-        <button type="button" class="gc-primary" data-gc-home>回首页</button>
-        <button type="button" class="gc-ghost" data-gc-brush>去刷句</button>
-        <button type="button" class="gc-ghost" data-gc-export="csv">导出 CSV</button>
-        <button type="button" class="gc-ghost" data-gc-export="anki">导出 Anki</button>
+      <div class="gc-finish-actions">
+        <div class="gc-finish-main-actions">
+          <button type="button" class="gc-primary" data-gc-home>回首页</button>
+          <button type="button" class="gc-ghost" data-gc-brush>去刷句</button>
+        </div>
+        <div class="gc-finish-export-actions">
+          <button type="button" class="gc-ghost" data-gc-export="csv"><i class="ri-download-2-line" aria-hidden="true"></i>导出 CSV</button>
+          <button type="button" class="gc-ghost" data-gc-export="anki"><i class="ri-download-2-line" aria-hidden="true"></i>导出 Anki</button>
+        </div>
       </div>
     </section>`;
   }
@@ -855,7 +879,7 @@
     return `<section class="gc-card gc-center gc-finish" data-gc-card="empty">
       <div class="gc-finish-badge" aria-hidden="true"><i class="ri-book-open-line"></i></div>
       <h2 class="gc-finish-title">今天还没有读到句子</h2>
-      <p class="gc-finish-sub">先去刷几句，再回来测今天读到的目标词。未刷先攻不阻拦，当前可先处理到期复习或历史未验证词。</p>
+      <p class="gc-finish-sub">先刷句再攻词效果更好。当前可先处理到期复习或历史未验证词，不阻拦你。</p>
       ${histHtml}
       <div class="gc-actions gc-finish-actions">
         <button type="button" class="gc-primary" data-gc-brush>去刷句</button>
@@ -933,7 +957,7 @@
     const today = gcTodayInfo();
     if (!today) { view.innerHTML = loadingHtml(); return; }
     if (today.paused) {
-      view.innerHTML = `<div class="gc-page" data-gc-phase="paused">${gcHeaderHtml(today)}${gcGuideHtml()}${gcPausedHtml(today)}</div>`;
+      view.innerHTML = `<div class="gc-page" data-gc-phase="paused">${gcHeaderHtml(today)}${gcPausedHtml(today)}</div>`;
       gcBindEvents(view, 'paused', today);
       return;
     }
@@ -971,7 +995,7 @@
     } else if (phase === 'finish') {
       card = gcRenderFinish(today);
     }
-    view.innerHTML = `<div class="gc-page" data-gc-phase="${phase}" data-gc-screen-source="${esc(_gc.screenSource || 'today')}">${gcHeaderHtml(today)}${gcGuideHtml()}${card}</div>`;
+    view.innerHTML = `<div class="gc-page" data-gc-phase="${phase}" data-gc-screen-source="${esc(_gc.screenSource || 'today')}">${gcHeaderHtml(today)}${gcGuideHtml(phase)}${card}</div>`;
     gcBindEvents(view, phase, today);
   }
 
@@ -1312,6 +1336,8 @@
         _gc.batchUnknown[w] = cb.checked ? 1 : 0;
         const row = cb.closest('.gc-b-row');
         if (row) row.classList.toggle('is-unknown', cb.checked);
+        const cnt = view.querySelector('[data-gc-batch-count]');
+        if (cnt) cnt.textContent = `已勾 ${view.querySelectorAll('input[data-gc-batch-unknown]:checked').length} 个不认识`;
       });
     });
     const submitBatch = view.querySelector('[data-gc-batch-submit]');
