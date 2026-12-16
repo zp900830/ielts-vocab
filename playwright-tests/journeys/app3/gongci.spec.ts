@@ -307,4 +307,15 @@ test.describe('攻词模式', () => {
     expect(acc.dueTomorrow, '答错间隔重置为 1 天后').toBe(true);
     expect(acc.reps, '答错不记接触（此前只有 1 次答对接触）').toBe(1);
   });
+
+  test('首页整张攻词卡片可点（不再只认右下角按钮）', async ({ page }) => {
+    await stubData(page);
+    await page.goto(`${rootUrl}/index.html`);
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await expect(page.locator('#gcEntry')).toBeVisible();
+    await page.locator('#gcEntry .gc-e-title').click();
+    await expect(page).toHaveURL(/#\/gongci$/);
+    await expect(page.locator('.gc-page')).toBeVisible();
+  });
 });
