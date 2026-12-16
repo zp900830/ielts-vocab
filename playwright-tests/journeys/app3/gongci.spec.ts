@@ -227,6 +227,8 @@ test.describe('攻词验证层 v3', () => {
     for (const w of info.pending) {
       if (w !== knownWord) await batchCard.locator(`input[data-gc-batch-unknown="${w}"]`).check();
     }
+    await expect(batchCard.locator('[data-gc-batch-count]')).toHaveText('已勾 4 个不认识');
+    await expect(batchCard.locator('.gc-batch-nav')).toHaveCount(0);
     await batchCard.locator('[data-gc-batch-submit]').click();
 
     // 进入学一学：排序 = 今天首次接触优先、出现句数多优先（accommodation 在 2 句出现）
@@ -237,6 +239,7 @@ test.describe('攻词验证层 v3', () => {
     expect(learnQueue[0]).toBe('accommodation');
 
     const learn = page.locator('[data-gc-card="learn"]');
+    await expect(learn.locator('.gc-step-tag')).toHaveText('学一学 · 1/4');
     await expect(learn.locator('.gc-word')).toHaveText('accommodation');
     await expect(learn).toContainText('/əˌkɑːməˈdeɪʃn/');
     await expect(learn).toContainText('n. 住处；膳宿');
@@ -396,7 +399,7 @@ test.describe('攻词验证层 v3', () => {
     await expect(page.locator('[data-gc-stat="screen"]')).toHaveText('测一测 0/1');
     await expect(page.locator('[data-gc-stat="today"]')).toHaveText('今日读完 1 句 · 全量 1 词');
     const review = page.locator('[data-gc-card="review"]');
-    await expect(review.locator('.gc-step-tag')).toHaveText('复习到期词');
+    await expect(review.locator('.gc-step-tag')).toHaveText('复习到期词 · 1/1');
     await expect(review.locator('.gc-cloze-sent')).toContainText('Our');
     await expect(review.locator('.gc-cloze-zh')).toContainText('校园附近的住宿便宜又安静。');
     await page.locator('#gcInput').fill('wrong');
