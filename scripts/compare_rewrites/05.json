@@ -1,0 +1,478 @@
+{
+  "rate-ratio": {
+    "rate": {
+      "core": "核心是比率、速率，常表示每单位时间或数量的变化。",
+      "use": "可数名词，常写 exchange rate、birth rate、reading rate，常与 per 连用。"
+    },
+    "ratio": {
+      "core": "核心是比例、比值，表示两个数量之间的关系。",
+      "use": "可数名词，常写 the ratio of tea to milk、high ratio、in the ratio 2 to 1，偏数量对比。"
+    }
+  },
+  "elementary-rudimentary": {
+    "elementary": {
+      "core": "形容词，核心是初级的、基础的，也可指简单的。",
+      "use": "形容词，常写 elementary mistake、elementary level、elementary school，偏入门或基础阶段。"
+    },
+    "rudimentary": {
+      "core": "形容词，核心是最基本的、初步的，也可指未充分发展的。",
+      "use": "形容词，常写 rudimentary writing、rudimentary shelter、rudimentary knowledge，偏原始简陋。"
+    }
+  },
+  "dissertation-thesis": {
+    "dissertation": {
+      "core": "核心是学位论文，尤指博士或硕士的长篇论文。",
+      "use": "可数名词，常写 doctoral dissertation、write a dissertation、dissertation defense，偏学位研究。"
+    },
+    "thesis": {
+      "core": "核心是论文或论点，可指硕士论文，也可指核心主张。",
+      "use": "可数名词，常写 master's thesis、thesis statement、support the thesis，偏论证或观点。"
+    }
+  },
+  "cite-reference": {
+    "cite": {
+      "core": "动词，核心是引用或提及某人观点、数据作证据。",
+      "use": "及物动词，常写 cite a study、cite his example、cite sources，偏引述行为。"
+    },
+    "reference": {
+      "core": "名词，核心是参考文献、提及或参考咨询。",
+      "use": "可数名词，常写 reference list、make reference to、reference book，偏文献条目或查阅。"
+    }
+  },
+  "cite-quote": {
+    "cite": {
+      "core": "动词，核心是引用文献、数据或他人观点作依据。",
+      "use": "及物动词，常写 cite a survey、cite statistics、cite an author，偏学术引用。"
+    },
+    "quote": {
+      "core": "动词或名词，核心是照搬原话并加引号，也可指报价。",
+      "use": "动词或名词，常写 quote a sentence、direct quote、quote a price，偏原话复述。"
+    }
+  },
+  "abstract-summary": {
+    "abstract": {
+      "core": "核心是摘要，尤指学术论文开头的概括，也可作形容词表示抽象的。",
+      "use": "可数名词或形容词，常写 paper abstract、abstract concept、in the abstract，学术语境常用。"
+    },
+    "summary": {
+      "core": "核心是总结、概要，概括主要内容的短文或口头说明。",
+      "use": "可数名词，常写 a summary of the report、in summary、brief summary，日常和学术通用。"
+    }
+  },
+  "hypothesis-postulate-presume-suppose": {
+    "hypothesis": {
+      "core": "名词，核心是尚未验证的假说或假设。",
+      "use": "可数名词，常写 test a hypothesis、working hypothesis、hypothesis that，偏科学论证。"
+    },
+    "postulate": {
+      "core": "动词或名词，核心是假定某事为真并作为推理前提。",
+      "use": "及物动词或可数名词，常写 postulate a cause、postulate that、basic postulate，偏理论前提。"
+    },
+    "presume": {
+      "core": "动词，核心是推测或假定，带一定把握但未经证实。",
+      "use": "及物动词，常写 presume innocence、presume that、presume him to be，偏推断。"
+    },
+    "suppose": {
+      "core": "动词，核心是认为、猜想，口气最日常。",
+      "use": "及物动词，常写 suppose that、I suppose so、be supposed to，偏日常想法。"
+    }
+  },
+  "postulate-presume": {
+    "postulate": {
+      "core": "动词，核心是提出假设或把某命题当作前提。",
+      "use": "及物动词，常写 postulate a theory、postulate that、postulate the existence of，偏学术。"
+    },
+    "presume": {
+      "core": "动词，核心是推测、假定为真，语气比 suppose 稍正式。",
+      "use": "及物动词，常写 presume him innocent、presume that、presume upon，偏推断或冒昧。"
+    }
+  },
+  "detect-perceive": {
+    "detect": {
+      "core": "动词，核心是发现、察觉不易察觉的事物。",
+      "use": "及物动词，常写 detect a pattern、detect changes、detect a signal，偏发现隐藏迹象。"
+    },
+    "perceive": {
+      "core": "动词，核心是感知、察觉，也可指把某事理解为。",
+      "use": "及物动词，常写 perceive a change、perceive the difference、perceive as，偏感官或认知。"
+    }
+  },
+  "deem-reckon-suppose": {
+    "deem": {
+      "core": "动词，核心是认为、视为，偏正式书面。",
+      "use": "及物动词，常写 deem it necessary、deem the claim false、be deemed suitable，常接宾语补足语。"
+    },
+    "reckon": {
+      "core": "动词，核心是估计、认为，偏口语或英式日常。",
+      "use": "及物动词，常写 reckon that、reckon on、I reckon so，多用于非正式场合。"
+    },
+    "suppose": {
+      "core": "动词，核心是猜想、假设，语气最轻。",
+      "use": "及物动词，常写 suppose that、I suppose、be supposed to，偏日常推测。"
+    }
+  },
+  "deduce-infer": {
+    "deduce": {
+      "core": "动词，核心是根据事实进行逻辑推演得出结论。",
+      "use": "及物动词，常写 deduce the rule、deduce from evidence、deduce that，偏严密推理。"
+    },
+    "infer": {
+      "core": "动词，核心是根据线索推断、推测出含义。",
+      "use": "及物动词，常写 infer meaning、infer from context、infer that，偏根据语境判断。"
+    }
+  },
+  "inquire-research-survey": {
+    "inquire": {
+      "core": "动词，核心是询问、打听信息。",
+      "use": "不及物或及物动词，常写 inquire about prices、inquire into a case、inquire whether，偏提问。"
+    },
+    "research": {
+      "core": "动词或名词，核心是系统调查研究某一课题。",
+      "use": "及物或不及物动词、名词，常写 research the topic、do research、market research，偏深入研究。"
+    },
+    "survey": {
+      "core": "名词或动词，核心是问卷调查、全面调查或勘察。",
+      "use": "可数名词或动词，常写 conduct a survey、survey respondents、land survey，偏大范围了解。"
+    }
+  },
+  "inquire-query": {
+    "inquire": {
+      "core": "动词，核心是询问、打听，也可指调查。",
+      "use": "不及物或及物动词，常写 inquire about、inquire into、inquire politely，偏礼貌打听。"
+    },
+    "query": {
+      "core": "名词或动词，核心是疑问、质疑或提出查询。",
+      "use": "可数名词或动词，常写 answer a query、query the bill、raise a query，偏对信息的核实。"
+    }
+  },
+  "expose-reveal-uncover": {
+    "expose": {
+      "core": "动词，核心是使暴露、揭露，也可指使人接触某物。",
+      "use": "及物动词，常写 expose errors、expose children to music、expose a secret，偏揭露隐藏问题。"
+    },
+    "reveal": {
+      "core": "动词，核心是透露、揭示原先不知道的事。",
+      "use": "及物动词，常写 reveal the truth、reveal a plan、reveal that，偏公开信息。"
+    },
+    "uncover": {
+      "core": "动词，核心是揭开遮盖物或查明隐藏事实。",
+      "use": "及物动词，常写 uncover the root cause、uncover a dish、uncover evidence，偏发现藏起来的东西。"
+    }
+  },
+  "domain-realm": {
+    "domain": {
+      "core": "核心是领域、范围，如知识、工作或网络领域。",
+      "use": "可数名词，常写 in the domain of science、public domain、domain name，偏专业范围。"
+    },
+    "realm": {
+      "core": "核心是领域、王国，常带想象、文化或抽象色彩。",
+      "use": "可数名词，常写 in the realm of art、animal realm、new realm of experience，偏抽象或文学。"
+    }
+  },
+  "device-equipment": {
+    "device": {
+      "core": "核心是起特定作用的装置、设备或方法。",
+      "use": "可数名词，常写 mobile device、hearing device、a device for measuring，偏具体器具。"
+    },
+    "equipment": {
+      "core": "核心是设备、装备的总称，通常不可数。",
+      "use": "不可数名词，常写 office equipment、safety equipment、piece of equipment，不能直接加 s。"
+    }
+  },
+  "instrument-tool": {
+    "instrument": {
+      "core": "核心是仪器、乐器或正式工具，偏精密专业。",
+      "use": "可数名词，常写 musical instrument、scientific instrument、measuring instrument，偏专业器具。"
+    },
+    "tool": {
+      "core": "核心是工具、手段，泛指用来完成工作的东西。",
+      "use": "可数名词，常写 hand tool、tool kit、teaching tool，日常和比喻都常用。"
+    }
+  },
+  "calculate-compute-count": {
+    "calculate": {
+      "core": "动词，核心是计算数值或仔细估算。",
+      "use": "及物动词，常写 calculate the cost、calculate accurately、calculate that，偏数学运算。"
+    },
+    "compute": {
+      "core": "动词，核心是计算，偏计算机或技术语境。",
+      "use": "及物动词，常写 compute scores、compute data、compute a result，技术语境常见。"
+    },
+    "count": {
+      "core": "动词，核心是数数、计数，也可指算作。",
+      "use": "及物或不及物动词，常写 count the votes、count to ten、count as，偏逐个点数。"
+    }
+  },
+  "compute-estimate": {
+    "compute": {
+      "core": "动词，核心是计算、运算，偏技术语体。",
+      "use": "及物动词，常写 compute the average、compute power、compute costs，多带精确运算感。"
+    },
+    "estimate": {
+      "core": "动词或名词，核心是估算、估计，不一定精确。",
+      "use": "动词或名词，常写 estimate the cost、rough estimate、estimate that，偏大致判断。"
+    }
+  },
+  "estimate-evaluate": {
+    "estimate": {
+      "core": "动词，核心是估算数量或价值，偏大致推测。",
+      "use": "及物动词，常写 estimate the size、estimate costs、estimate that，偏数字判断。"
+    },
+    "evaluate": {
+      "core": "动词，核心是评价优劣、评估效果。",
+      "use": "及物动词，常写 evaluate the result、evaluate performance、evaluate options，偏综合判断。"
+    }
+  },
+  "assess-gauge": {
+    "assess": {
+      "core": "动词，核心是评估情况、质量或风险，偏正式。",
+      "use": "及物动词，常写 assess the damage、assess risk、assess a student，偏专业判断。"
+    },
+    "gauge": {
+      "core": "动词，核心是判断、估量情况及反应，也可作名词指测量仪表。",
+      "use": "动词或名词，常写 gauge reaction、gauge the mood、pressure gauge，偏试探性判断。"
+    }
+  },
+  "convert-transform-turn": {
+    "convert": {
+      "core": "动词，核心是转换形式、用途或信仰。",
+      "use": "及物动词，常写 convert old shop、convert into apartments、convert currency，偏改变用途或形式。"
+    },
+    "transform": {
+      "core": "动词，核心是使外形、性质发生显著变化。",
+      "use": "及物动词，常写 transform the yard、transform a city、transform into，偏彻底改变。"
+    },
+    "turn": {
+      "core": "动词，核心是转动、变成或把某物转向，最日常。",
+      "use": "及物或不及物动词，常写 turn the corner、turn into a park、turn off，含义很广。"
+    }
+  },
+  "fault-flaw": {
+    "fault": {
+      "core": "核心是过错、责任或缺点，也指故障。",
+      "use": "可数或不可数名词，常写 it's my fault、find fault with、fault in the system，偏责任或瑕疵。"
+    },
+    "flaw": {
+      "core": "核心是缺陷、弱点，尤指结构或论证中的瑕疵。",
+      "use": "可数名词，常写 a flaw in the plan、flaw in the argument、design flaw，偏内在缺陷。"
+    }
+  },
+  "ethical-moral": {
+    "ethical": {
+      "core": "形容词，核心是符合伦理的、与职业道德有关的。",
+      "use": "形容词，常写 ethical choice、ethical standards、ethical issue，偏职业或商业规范。"
+    },
+    "moral": {
+      "core": "形容词或名词，核心是道德上的、是非对错的。",
+      "use": "形容词或可数名词，常写 moral duty、moral support、moral of the story，偏个人或社会道德。"
+    }
+  },
+  "alien-foreigner": {
+    "alien": {
+      "core": "核心是外侨、外国人（法律用语），也可指外星的或陌生的。",
+      "use": "可数名词或形容词，常写 resident alien、alien culture、alien to the idea，偏法律或陌生感。"
+    },
+    "foreigner": {
+      "core": "核心是外国人，日常用语。",
+      "use": "可数名词，常写 a foreigner、foreigner living here、as a foreigner，偏日常称呼。"
+    }
+  },
+  "holy-sacred": {
+    "holy": {
+      "core": "形容词，核心是神圣的，多与宗教、神有关。",
+      "use": "形容词，常写 holy place、holy book、holy day，宗教色彩强。"
+    },
+    "sacred": {
+      "core": "形容词，核心是神圣的、不可侵犯的，也可指庄严的。",
+      "use": "形容词，常写 sacred site、sacred duty、sacred memory，偏受敬重不可冒犯。"
+    }
+  },
+  "empire-imperial": {
+    "empire": {
+      "core": "核心是帝国，或由同一人控制的商业帝国。",
+      "use": "可数名词，常写 the Roman Empire、business empire、empire builders，指国家或势力范围。"
+    },
+    "imperial": {
+      "core": "形容词，核心是帝国的、皇帝的。",
+      "use": "形容词，常写 imperial palace、imperial rule、imperial power，多作定语。"
+    }
+  },
+  "prosperity-thrive": {
+    "prosperity": {
+      "core": "名词，核心是繁荣、兴旺，偏经济或社会状态。",
+      "use": "不可数名词，常写 economic prosperity、prosperity in the region、return to prosperity，偏整体状况。"
+    },
+    "thrive": {
+      "core": "动词，核心是兴旺、茁壮成长，也可指发展得好。",
+      "use": "不及物动词，常写 trade thrives、children thrive、thrive on change，偏动态发展。"
+    }
+  },
+  "oral-verbal": {
+    "oral": {
+      "core": "形容词，核心是口头的、口述的，也可指口腔的。",
+      "use": "形容词，常写 oral exam、oral history、oral agreement，偏说话或口述形式。"
+    },
+    "verbal": {
+      "core": "形容词，核心是言语的、文字的口头的，也可指非书面的。",
+      "use": "形容词，常写 verbal communication、verbal agreement、verbal attack，偏语言表达。"
+    }
+  },
+  "interpret-paraphrase": {
+    "interpret": {
+      "core": "动词，核心是解释含义或口译翻译。",
+      "use": "及物或不及物动词，常写 interpret the data、interpret a poem、interpret for a guest，偏理解说明。"
+    },
+    "paraphrase": {
+      "core": "动词或名词，核心是用自己的话改写原意。",
+      "use": "动词或可数名词，常写 paraphrase a sentence、a short paraphrase、paraphrase the idea，偏改写表达。"
+    }
+  },
+  "narrate-tale": {
+    "narrate": {
+      "core": "动词，核心是讲述故事或为影片旁白。",
+      "use": "及物或不及物动词，常写 narrate an event、narrate the story、narrated by，偏叙述动作。"
+    },
+    "tale": {
+      "core": "名词，核心是故事、传说。",
+      "use": "可数名词，常写 a tale of two cities、fairy tale、tell a tale，偏故事本身。"
+    }
+  },
+  "anticipate-expect": {
+    "anticipate": {
+      "core": "动词，核心是预料并提前准备，也可指期待。",
+      "use": "及物动词，常写 anticipate a rise、anticipate the question、anticipate that，偏预先考虑。"
+    },
+    "expect": {
+      "core": "动词，核心是预期、指望某事会发生。",
+      "use": "及物动词，常写 expect prices to fall、expect an increase、be expected to，偏一般预期。"
+    }
+  },
+  "pastime-recreation": {
+    "pastime": {
+      "core": "核心是消遣、娱乐活动，偏业余爱好。",
+      "use": "可数名词，常写 favorite pastime、popular pastime、outdoor pastime，指具体活动。"
+    },
+    "recreation": {
+      "core": "核心是娱乐、消遣，偏放松身心的活动或时间。",
+      "use": "不可数名词，常写 recreation center、space for recreation、recreation and rest，偏活动领域。"
+    }
+  },
+  "amuse-entertain-recreation": {
+    "amuse": {
+      "core": "动词，核心是逗人笑、使人觉得有趣。",
+      "use": "及物动词，常写 amuse the crowd、amuse yourself、amusing story，偏轻松逗乐。"
+    },
+    "entertain": {
+      "core": "动词，核心是款待客人或使某人愉快。",
+      "use": "及物动词，常写 entertain guests、entertain children、entertaining show，偏招待或娱乐。"
+    },
+    "recreation": {
+      "core": "名词，核心是娱乐消遣活动或休息放松。",
+      "use": "不可数名词，常写 recreation facilities、for recreation、recreation area，偏整体活动。"
+    }
+  },
+  "feast-festival": {
+    "feast": {
+      "core": "核心是盛宴、宴会，也可指宗教节日。",
+      "use": "可数名词，常写 wedding feast、prepare a feast、feast day，偏丰盛聚餐。"
+    },
+    "festival": {
+      "core": "核心是节日、节庆活动。",
+      "use": "可数名词，常写 spring festival、music festival、festival day，偏公共庆祝。"
+    }
+  },
+  "imitate-mimic": {
+    "imitate": {
+      "core": "动词，核心是模仿行为或仿造样式。",
+      "use": "及物动词，常写 imitate a sound、imitate a style、imitate adults，偏学习或复制。"
+    },
+    "mimic": {
+      "core": "动词，核心是学样模仿，尤指夸张地模仿声音或动作。",
+      "use": "及物动词，常写 mimic a voice、mimic movements、mimic the shape，偏惟妙惟肖学样。"
+    }
+  },
+  "mimic-simulate": {
+    "mimic": {
+      "core": "动词，核心是模仿表面声音、动作或外观。",
+      "use": "及物动词，常写 mimic bird calls、mimic a style、mimic the patient，偏学样。"
+    },
+    "simulate": {
+      "core": "动词，核心是模拟真实过程或环境，也可指假装。",
+      "use": "及物动词，常写 simulate conditions、simulate a test、simulate interest，偏模拟实验。"
+    }
+  },
+  "film-movie": {
+    "film": {
+      "core": "核心是电影或胶片，英式口语更常用。",
+      "use": "可数或不可数名词，常写 a film、watch a film、film industry，英式语境偏多。"
+    },
+    "movie": {
+      "core": "核心是电影，美式日常最常用。",
+      "use": "可数名词，常写 a movie、watch a movie、movie theater，美式语境偏多。"
+    }
+  },
+  "artist-painter": {
+    "artist": {
+      "core": "核心是艺术家，可包括画家、音乐人、创作者。",
+      "use": "可数名词，常写 a local artist、artist's studio、young artist，范围较广。"
+    },
+    "painter": {
+      "core": "核心是画家、油漆工，专指绘画或刷漆的人。",
+      "use": "可数名词，常写 oil painter、portrait painter、house painter，范围更具体。"
+    }
+  },
+  "opt-select": {
+    "opt": {
+      "core": "动词，核心是选择、决定做某事，常接 for 或 to do。",
+      "use": "不及物动词，常写 opt for the smaller one、opt to leave、opt out，偏个人选择。"
+    },
+    "select": {
+      "core": "动词，核心是从若干中挑选出合适的。",
+      "use": "及物动词，常写 select a candidate、select the best、carefully selected，偏筛选。"
+    }
+  },
+  "depict-describe": {
+    "depict": {
+      "core": "动词，核心是用图像、文字描绘场景或人物。",
+      "use": "及物动词，常写 depict street life、depict a scene、be depicted as，偏视觉呈现。"
+    },
+    "describe": {
+      "core": "动词，核心是描述、说明某事物是什么样。",
+      "use": "及物动词，常写 describe the process、describe a person、describe as，偏语言文字说明。"
+    }
+  },
+  "competition-tournament": {
+    "competition": {
+      "core": "核心是竞争、比赛，可指抽象竞争或具体赛事。",
+      "use": "可数或不可数名词，常写 win a competition、competition for jobs、stiff competition，范围广。"
+    },
+    "tournament": {
+      "core": "核心是锦标赛、联赛，通常多轮淘汰或循环。",
+      "use": "可数名词，常写 chess tournament、enter a tournament、tournament final，偏正式赛制。"
+    }
+  },
+  "famous-well-known": {
+    "famous": {
+      "core": "形容词，核心是有名的、出名的，语气较强。",
+      "use": "形容词，常写 famous writer、famous for its food、world famous，偏广为人知。"
+    },
+    "well-known": {
+      "core": "形容词，核心是众所周知的、知名的，语气较平和。",
+      "use": "形容词，常写 a well-known fact、well-known author、well-known for，多作定语或表语。"
+    }
+  },
+  "hop-jump-leap": {
+    "hop": {
+      "core": "动词或名词，核心是单脚跳或小步轻跳。",
+      "use": "动词或名词，常写 hop over the fence、a short hop、hop on one foot，偏轻快小跳。"
+    },
+    "jump": {
+      "core": "动词或名词，核心是双脚跳起或跳过。",
+      "use": "动词或名词，常写 jump over the stream、high jump、jump to a conclusion，最通用。"
+    },
+    "leap": {
+      "core": "动词或名词，核心是用力大跳或飞跃，也可指骤增。",
+      "use": "动词或名词，常写 leap across the gap、a leap forward、leap at the chance，幅度更大更有力。"
+    }
+  }
+}
