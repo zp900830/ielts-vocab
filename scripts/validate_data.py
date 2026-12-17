@@ -12,7 +12,7 @@ from check_compare_draft import sec_variants   # 课文标记的拆法也只有�
 
 # 主站（3.0，2026-10-08 起即根站点）原先完全没有版本戳，改课文后 iOS Safari 会按 Last-Modified 命中旧缓存，
 # 出现 sections.json 是新的、vocab.json 是旧的 → 句序与词表错位。
-SHADOW_VER_FILES = ['data/sections.json', 'data/vocab.json', 'data/chapters.json', 'data/collocations.json']
+SHADOW_VER_FILES = ['data/sections.json', 'data/vocab.json', 'data/chapters.json', 'data/collocations.json', 'data/word-tiers.json']
 
 def digest(rels):
     h = hashlib.sha256()
@@ -81,6 +81,27 @@ def main():
     missing_pm = [w for w, e in vocab.items() if not e.get('p') or not e.get('m')]
     if missing_pm:
         errors.append(f"{len(missing_pm)} words missing p/m: {missing_pm[:10]}")
+
+    # 1. 词汇价值分档（攻词 v2）：独立文件，3245 词恰好各出现一次，值只能是 prod/rec/low
+    tier_path = ROOT / 'data' / 'word-tiers.json'
+    tiers = {}
+    if not tier_path.exists():
+        errors.append('缺 data/word-tiers.json（词汇价值分档文件，规则见 docs/词汇价值分档规则-2026-12-16.md）')
+    else:
+        tiers = load(tier_path)
+        if not isinstance(tiers, dict):
+            errors.append('data/word-tiers.json 必须是 {word: tier} 对象')
+            tiers = {}
+        else:
+            tv = set(tiers.keys()); vv = set(vocab.keys())
+            miss_t = sorted(vv - tv); extra_t = sorted(tv - vv)
+            if miss_t:
+                errors.append(f"word-tiers.json 缺 {len(miss_t)} 个词: {miss_t[:10]}")
+            if extra_t:
+                errors.append(f"word-tiers.json 多 {len(extra_t)} 个不在 vocab 的词: {extra_t[:10]}")
+            bad_t = sorted(w for w, t in tiers.items() if t not in ('prod', 'rec', 'low'))
+            if bad_t:
+                errors.append(f"word-tiers.json 有非法档位 {len(bad_t)} 个: {bad_t[:10]}")
 
     # 2. chapters.json 里的词都在 vocab 里
     ch_words = set()
@@ -374,6 +395,9 @@ def main():
     print(f"chapters: {len(chapters)} macro chapters, {len(ch_words)} unique words")
     print(f"sections placeholders: {len(ph_words)} unique words")
     print(f"compare cards (辨析卡): {n_cmp}")
+    if tiers:
+        tc = collections.Counter(tiers.values())
+        print(f"word tiers: prod={tc.get('prod', 0)} rec={tc.get('rec', 0)} low={tc.get('low', 0)} total={len(tiers)}")
 
     if warnings:
         print('\n待修告警（不阻断）:')

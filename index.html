@@ -2683,7 +2683,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
     border-radius: 0 10px 10px 0; background: var(--iel-tint); font-size: 12.5px; line-height: 1.7; color: var(--text); }
   .sy-q { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px;
     background: var(--accent-soft); color: var(--accent-text); font-size: 10.5px; font-weight: 700; }
-  /* —— ② 六站路线（左竖线 + 编号节点 + 右卡片）—— */
+  /* —— ② 六篇故事路线（左竖线 + 编号节点 + 右卡片）—— */
   .sy-route { display: flex; flex-direction: column; gap: 14px; }
   .sy-stop { position: relative; display: grid; grid-template-columns: 28px minmax(0,1fr); gap: 12px; }
   .sy-stop::before { content: ''; position: absolute; left: 13px; top: 31px; bottom: -14px; width: 2px;
@@ -2747,6 +2747,23 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
   .sy-cast-eg b { color: var(--text); }
   .sy-cast-note { margin: 7px 0 0; font-size: 12px; line-height: 1.7; color: var(--muted); }
   .sy-cast-note b { color: var(--text); }
+  .sy-setting { margin: -8px 0 16px; font-size: 12.5px; line-height: 1.7; color: var(--muted); }
+  .sy-total { margin: -2px 0 12px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .sy-people { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .sy-person { padding: 12px 13px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); box-shadow: var(--shadow); }
+  .sy-person-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+  .sy-person-name { font-size: 14px; font-weight: 800; color: var(--text); }
+  .sy-person-role { padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 11px; font-weight: 700; }
+  .sy-person-desc { margin: 6px 0 0; font-size: 12.5px; line-height: 1.7; color: var(--muted); }
+  .sy-subplots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .sy-subplot { padding: 12px 13px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); box-shadow: var(--shadow); }
+  .sy-subplot-head { display: flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--text); }
+  .sy-subplot-no { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); font-size: 11px; font-weight: 800; }
+  .sy-subplot p { margin: 6px 0 0; font-size: 12.5px; line-height: 1.7; color: var(--muted); }
+  @media (max-width: 700px) {
+    .sy-people { grid-template-columns: minmax(0, 1fr); }
+    .sy-subplots { grid-template-columns: minmax(0, 1fr); }
+  }
   /* —— ⑤ 跨篇接力（虚线=埋题，实线薄荷=作答，眼看的差别就是"前后篇"）—— */
   .sy-relay { display: flex; flex-direction: column; gap: 8px; }
   .sy-relay-row { display: grid; grid-template-columns: minmax(0,1fr) 26px minmax(0,1fr);
@@ -3570,6 +3587,28 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
   .gc-finish-export-actions .gc-ghost { flex: 1; min-height: 44px; font-size: 12.5px; padding: 0 10px; }
   .gc-finish-export-actions i { margin-right: 4px; font-size: 14px; }
   .gc-extra-actions .gc-ghost { width: 100%; max-width: 360px; }
+  .gc-learn-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .gc-learn-bar .gc-step-tag { margin-bottom: 0; }
+  .gc-auto-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 11px;
+    margin: -8px -6px -8px 0; border: none; border-radius: 999px; background: transparent; color: var(--muted);
+    font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .gc-auto-btn i { font-size: 14px; }
+  .gc-auto-btn.on { color: var(--accent-text); background: var(--accent-soft); }
+  @media (hover: hover) { .gc-auto-btn:hover { background: var(--accent-soft); } }
+  /* 测一测逐个模式：点认识 / 不认识后闪一下正确答案 */
+  .gc-reveal-kind { font-size: 12.5px; font-weight: 700; color: var(--muted); margin: 2px 0 4px; }
+  .gc-reveal-card[data-gc-reveal-kind="known"] .gc-reveal-kind { color: var(--accent-text); }
+  .gc-reveal-card[data-gc-reveal-kind="unknown"] .gc-reveal-kind { color: var(--danger-ink); }
+  .gc-reveal-def { margin: 14px auto 0; max-width: 520px; font-size: 20px; font-weight: 700;
+    line-height: 1.5; color: var(--text); }
+  .gc-reveal-timer { height: 4px; width: 180px; max-width: 65%; margin: 18px auto 4px;
+    border-radius: 999px; background: var(--border); overflow: hidden; }
+  .gc-reveal-timer i { display: block; width: 100%; height: 100%; border-radius: inherit;
+    background: var(--accent-bright); transform-origin: left; animation: gcRevealBar 1s linear forwards; }
+  @keyframes gcRevealBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+  .gc-reveal-skip { display: block; width: 100%; min-height: 44px; padding: 0; border: none;
+    background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { .gc-reveal-timer i { animation: none; opacity: .35; } }
   /* 按钮反馈与键盘焦点 */
   .gc-page button, .gc-entry { -webkit-tap-highlight-color: transparent; touch-action: manipulation;
     transition: background-color .16s ease, border-color .16s ease, color .16s ease,
@@ -3601,6 +3640,70 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
     .gc-batch-submit-line .gc-primary { padding: 0 14px; font-size: 14px; min-height: 44px; }
     .gc-finish-main-actions .gc-primary, .gc-finish-main-actions .gc-ghost { min-height: 44px; }
   }
+  /* ---- v3 修正 v2：认义优先 / 词价值分档 / 跳过与不学出口 ---- */
+  .gc-tier { display: inline-flex; align-items: center; justify-content: center; margin: 0 auto 8px;
+    padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.5;
+    border: 1px solid var(--border); color: var(--muted); background: var(--bg); white-space: nowrap; }
+  .gc-tier-prod { color: var(--accent-text); border-color: var(--accent-line); background: var(--accent-soft); }
+  .gc-tier-low { color: var(--danger-ink); border-color: var(--note-line); background: var(--note-soft); }
+  .gc-b-tier { margin: 0; padding: 0 6px; font-size: 9.5px; line-height: 1.45; }
+  .gc-exits { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .gc-exits .gc-ghost { min-height: 44px; padding: 0 14px; font-size: 12.5px; }
+  .gc-exclude-btn { color: var(--danger-ink); border-color: rgba(224,122,95,.38); }
+  @media (hover: hover) { .gc-exclude-btn:hover { background: var(--note-soft); border-color: var(--note-line); } }
+  .gc-skip-btn { color: var(--muted); }
+  .gc-spell-toggle { min-height: 44px; font-size: 12px; color: var(--muted); }
+  .gc-spell-toggle.on { color: var(--accent-text); background: var(--accent-soft); }
+  .gc-quiz-vocab { display: flex; flex-direction: column; align-items: center; margin-top: 2px; }
+  .gc-quiz-vocab .gc-word { font-size: clamp(28px, 7vw, 38px); }
+  .gc-quiz-sent { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--bg);
+    border: 1px solid var(--border); font-family: var(--serif); font-size: 16px; line-height: 1.6;
+    color: var(--text); text-align: left; }
+  .gc-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  .gc-option { min-height: 52px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font: inherit; font-size: 14px; font-weight: 600;
+    line-height: 1.45; text-align: left; cursor: pointer; display: flex; align-items: center; }
+  @media (hover: hover) { .gc-option:hover { background: var(--accent-soft); border-color: var(--accent-line); } }
+  .gc-option:active { transform: scale(.985); }
+  .gc-excluded-list { margin: 8px 0; text-align: left; font-size: 12px; color: var(--muted); }
+  .gc-excluded-list summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
+    color: var(--accent-text); font-weight: 600; }
+  .gc-excluded-items { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 8px; }
+  .gc-excluded-item { display: inline-flex; align-items: center; gap: 2px; padding: 1px 4px 1px 9px;
+    border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); }
+  .gc-excluded-item .gc-linkbtn { min-height: 44px; padding: 0 8px; font-size: 11.5px; }
+  .gc-excluded-panel { border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px;
+    background: var(--card); margin-bottom: 10px; text-align: left; }
+  .gc-undo-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+    padding: 6px 12px; margin-bottom: 10px; border-radius: 12px; background: var(--accent-soft);
+    border: 1px solid var(--accent-line); color: var(--text); font-size: 12.5px; line-height: 1.5; }
+  .gc-low-removed { margin: 8px 0; padding: 9px 12px; border-radius: 12px; background: var(--bg);
+    border: 1px solid var(--border); font-size: 12px; color: var(--muted); line-height: 1.6; text-align: left; }
+  .gc-low-removed b { color: var(--text); font-weight: 600; }
+  .gc-low-removed .gc-ghost { margin-top: 6px; min-height: 44px; font-size: 12px; }
+  .gc-skip-incomplete { margin: 4px 0; padding: 7px 10px; border-radius: 10px; background: var(--note-soft);
+    border: 1px solid var(--note-line); color: var(--danger-ink); font-size: 12px; line-height: 1.55; text-align: left; }
+  .gc-legacy-note { margin: 8px 0; padding: 8px 11px; border-radius: 12px; background: var(--accent-soft);
+    border: 1px dashed var(--accent-line); color: var(--text); font-size: 12px; line-height: 1.6; text-align: left; }
+  .gc-skip-note { margin: 10px 0 0; font-size: 12px; color: var(--note-text); background: var(--note-bg);
+    border-radius: 10px; padding: 7px 11px; line-height: 1.55; }
+  .gc-b-mark-excl { color: var(--danger-ink); }
+  .gc-b-row.is-excluded { opacity: .62; border-color: var(--note-line); background: var(--note-soft); }
+  .gc-b-row.is-excluded .gc-b-word { text-decoration: line-through; text-decoration-color: var(--muted); }
+  .gc-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (min-width: 701px) { .gc-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 700px) {
+    .gc-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gc-options { grid-template-columns: 1fr; }
+    .gc-option { min-height: 48px; }
+    .gc-quiz-sent { font-size: 15px; }
+    .gc-b-tier { display: none; }
+  }
+  body.dark .gc-quiz-sent, body.dark .gc-option, body.dark .gc-low-removed,
+  body.dark .gc-excluded-item, body.dark .gc-tier { background: var(--bg); border-color: var(--border); }
+  body.dark .gc-tier-prod { background: var(--accent-soft); border-color: var(--accent-line); }
+  body.dark .gc-tier-low { background: var(--note-bg); border-color: var(--border); }
+  body.dark .gc-excluded-panel { background: var(--card); border-color: var(--border); }
   @media (prefers-reduced-motion: reduce) {
     .gc-page button, .gc-entry { transition: none !important; }
     .gc-page button:active, .gc-entry:active { transform: none !important; }
@@ -3921,6 +4024,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
     <script src="config.js"></script>
     <!-- 引擎（原与影子跟读共用，2.0 站点已下线，源文件在 js/plan-engine.js） -->
     <script src="/js/plan-engine.js"></script>
+    <script src="/js/story-migrate.js"></script>
     <script defer src="app.js"></script>
     <!-- 2026-10-10：supabase-js 同批改自托管（vendor/supabase/，2.117.3 —— 换成自托管那一刻
          镜像上 @supabase/supabase-js@2 的最新版；UMD 构建 218KB / gzip 56KB）。
@@ -3932,13 +4036,17 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
       let SECTIONS = [];
       let VOCAB = {};
       let CHAPTERS = [];
+      let WORD_TIERS = {};   // 词汇价值分档（data/word-tiers.json，独立数据文件驱动）
+      let STORY_GUIDE = null;   // 故事脉络数据（data/story-guide.json，与导入数据同源）
+      let STORY_LEGACY = null;  // 旧六篇句号锚点（data/story-legacy.json，只用于 v6 进度迁移）
+      let STORY_CTX = null;     // window.StoryMigrate.buildContext 的句号映射上下文
       let COLLOCS = [];      // 词伙表（data/collocations.json，首次进 #/collocations 才拉）
       let SENT_RAW = [];
       let dataReady = false;
       /* 数据缓存版本：必须等于 data/ 三个 JSON 的内容哈希，由 scripts/validate_data.py 校验。
          不写它，iOS Safari 会按 Last-Modified 启发式缓存 —— 课文改了、词表没改，句序与词表就会错位。
          改了数据忘了 bump 会直接让门禁 FAIL，而不是静默服务旧数据。 */
-      const SHADOW_DATA_VER = "e39f89c1b4";
+      const SHADOW_DATA_VER = "f00c374df7";
       async function loadData() {
         if (dataReady) return;
         const art = document.getElementById('art');
@@ -3957,12 +4065,19 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
         throw lastErr;
         }
         try {
-          const [s, v, c] = await Promise.all([
+          const [s, v, c, wt, sg, sl] = await Promise.all([
             get('/data/sections.json?v=' + SHADOW_DATA_VER, '文章数据'),
             get('/data/vocab.json?v=' + SHADOW_DATA_VER, '词汇数据'),
-            get('/data/chapters.json?v=' + SHADOW_DATA_VER, '章节数据')
+            get('/data/chapters.json?v=' + SHADOW_DATA_VER, '章节数据'),
+            get('/data/word-tiers.json?v=' + SHADOW_DATA_VER, '词价值分档'),
+            get('/data/story-guide.json?v=' + SHADOW_DATA_VER, '故事脉络').catch(() => null),
+            get('/data/story-legacy.json?v=' + SHADOW_DATA_VER, '旧故事锚点').catch(() => null)
           ]);
-          SECTIONS = s; VOCAB = v; CHAPTERS = c;
+          SECTIONS = s; VOCAB = v; CHAPTERS = c; WORD_TIERS = wt || {};
+          STORY_GUIDE = sg || null; STORY_LEGACY = sl || null;
+          try { window.STORY_GUIDE = STORY_GUIDE; window.STORY_LEGACY = STORY_LEGACY; } catch (e) {}
+          STORY_CTX = null;
+          try { if (window.StoryMigrate && STORY_LEGACY && Array.isArray(SECTIONS) && SECTIONS.length && storySectionsAreV6()) STORY_CTX = window.StoryMigrate.buildContext(STORY_LEGACY, SECTIONS); } catch (e) {}
           SENT_RAW.length = 0;
           SECTIONS.forEach(sec => sec.paragraphs.forEach(p => p.forEach(t => SENT_RAW.push(t))));
           dataReady = true;
@@ -3972,6 +4087,67 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
           if (art) art.innerHTML = '<div class="boot"><span class="ld-buddy boot-buddy" aria-hidden="true"><span class="ld-card"><i class="ld-eye l"></i><i class="ld-eye r"></i><i class="ld-cheek l"></i><i class="ld-cheek r"></i><i class="ld-mouth"></i></span><span class="ld-shadow"></span></span><div class="boot-err">数据加载失败（' + detail + '），请检查网络后重试<button onclick="location.reload()">重新加载</button></div></div>';
           throw err;
         }
+      }
+      /* ============ 六篇故事 v6 进度迁移（2026-12-17）============
+         旧故事 1833 句 → 新故事 3309 句，且篇序重排。事件流 ROOT2.events 不改写，
+         recompute2 通过 StoryMigrate.sentOfEvent 把旧 contact 的句号按 (旧句, 词) 锚到新篇同词句；
+         依赖全局句号的派生存档（pos/marks/loops/prog/article/prefs/daystart/cloud）在首次加载时迁移一次。 */
+      /* 当前 SECTIONS 是否就是 v6 新六篇（与 story-guide 同源；guide 拉不到时退回句数判别）。
+         测试夹具会临时替换 SECTIONS 成小数据，此时绝不能把夹具的句号当旧故事迁移。 */
+      function storySectionsAreV6() {
+        try {
+          if (!Array.isArray(SECTIONS) || !SECTIONS.length) return false;
+          let total = 0;
+          SECTIONS.forEach(function (sec) { (sec && sec.paragraphs || []).forEach(function (p) { total += (p || []).length; }); });
+          const g = STORY_GUIDE;
+          if (g && Array.isArray(g.chapters)) {
+            if (SECTIONS.length !== g.chapters.length) return false;
+            for (let i = 0; i < SECTIONS.length; i++) {
+              const sec = SECTIONS[i] || {}, gc = g.chapters[i] || {};
+              if (String(sec.title || '') !== String(gc.title || '')) return false;
+              if (gc.sentenceCount != null) {
+                let n = 0; (sec.paragraphs || []).forEach(function (p) { n += (p || []).length; });
+                if (n !== gc.sentenceCount) return false;
+              }
+            }
+            return total > 0;
+          }
+          const oldN = STORY_LEGACY && Array.isArray(STORY_LEGACY.oldSentences) ? STORY_LEGACY.oldSentences.length : 0;
+          return total > 0 && total !== oldN && total > 3000;
+        } catch (e) { return false; }
+      }
+      function storyManageCtx() {
+        if (STORY_CTX) return STORY_CTX;
+        try {
+          if (window.StoryMigrate && STORY_LEGACY && Array.isArray(SECTIONS) && SECTIONS.length && storySectionsAreV6()) {
+            STORY_CTX = window.StoryMigrate.buildContext(STORY_LEGACY, SECTIONS);
+          }
+        } catch (e) {}
+        return STORY_CTX;
+      }
+      function readLSJson(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+      function migrateLocalStoryOnce() {
+        const ctx = storyManageCtx();
+        if (!ctx || !window.StoryMigrate) return;
+        let done = false;
+        try { done = localStorage.getItem('ielts-story-migrate') === 'v6'; } catch (e) {}
+        if (done) return;
+        const SM = window.StoryMigrate;
+        try {
+          const pos = readLSJson('ielts-pos');
+          if (pos) writePosMap(SM.migratePos(ctx, pos));
+          const marks = readLSJson('ielts-marks');
+          if (Array.isArray(marks)) safeStore('ielts-marks', JSON.stringify(SM.migrateMarks(ctx, marks)));
+          const loops = readLSJson('ielts-ab-loops');
+          if (Array.isArray(loops)) safeStore('ielts-ab-loops', JSON.stringify(SM.migrateLoops(ctx, loops)));
+          const prog = readLSJson('ielts-task-progress');
+          if (prog) safeStore('ielts-task-progress', JSON.stringify(SM.migrateProg(ctx, prog)));
+          const art = readLSJson('ielts.app3.article');
+          if (art) safeStore('ielts.app3.article', JSON.stringify(SM.migrateArticleStats(ctx, art)));
+          const prefs = readLSJson('ielts-shadow-prefs');
+          if (prefs) safeStore('ielts-shadow-prefs', JSON.stringify(SM.migratePrefs(ctx, prefs)));
+          localStorage.setItem('ielts-story-migrate', 'v6');
+        } catch (e) { try { dlog('story-migrate-local-fail', (e && e.message) || e); } catch (err) {} }
       }
       function applyPrefs() {
         const p = readPrefs();
@@ -3987,6 +4163,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
           if (sel) sel.value = String(currentChapter);
           // 课文增删过句子时，先把本地存的句子序号顺移到位，再渲染/读进度/起任务
           try { applySentShifts(); } catch (e) { try { dlog('sent-shift-fail', (e && e.message) || e); } catch (err) {} }
+          try { migrateLocalStoryOnce(); } catch (e) { try { dlog('story-migrate-local-fail', (e && e.message) || e); } catch (err) {} }
           render(); renderList(); bindSeek(); loadPos(); applyPrefs();
           // 初始化每日学习任务系统
           try { TASK.init(); TASK.updateMarkers(); } catch (e) {}
@@ -3997,6 +4174,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
              那时 SECTIONS 还是空数组，首页卡片会停在「正在载入…」。TASK.init 已在上方跑过，
              ROOT2 就位，这里再 route 一次即可（route 幂等）。 */
           try { if (window.APP3 && window.APP3.route) window.APP3.route(); } catch (e) {}
+          try { window.__APP_READY = true; } catch (e) {}
         }).catch(e => { try { dlog('init-fail', e && e.message); } catch (err) {} });
       }
 let accent = 'en-GB', rate = 1, sents = [], idx = -1, playing = false;
@@ -4247,7 +4425,9 @@ let listenOn = false;
     if (!st || !st.gongci || !window.ShadowPlan || typeof window.ShadowPlan.gongciIsWeak !== 'function') return null;
     if (st === _gcWeakStRef) return _gcWeakSetCache;
     const set = {};
-    Object.keys(st.gongci).forEach(function (w) { if (window.ShadowPlan.gongciIsWeak(st, w)) set[w] = 1; });
+    Object.keys(st.gongci).forEach(function (w) {
+      if (window.ShadowPlan.gongciIsWeak(st, w, { tierOf: function (x) { return (typeof WORD_TIERS !== 'undefined' && WORD_TIERS[x]) || 'rec'; }, includeLow: (function(){ try { return localStorage.getItem('ielts.gc.includeLow') === '1'; } catch(e){ return false; } })() })) set[w] = 1;
+    });
     _gcWeakStRef = st; _gcWeakSetCache = set;
     return set;
     } catch (e) { return null; }
@@ -4403,7 +4583,7 @@ let listenOn = false;
        没有就退回「第一个 ≥2 个成员同时被标出的段」。只出现一个成员的段不挂 —— 一组近义词散在三个段里
        时，挂三遍等于把一张表复制三遍；挂一遍但那一处只有半个词，等于指错东西。 */
     /* 2026-10-15 性能：纯静态派生的记忆化 —— 只读 SECTIONS 段落与 VOCAB 辨析卡，装载后不再变。
-       原来每次 render() 都全库重扫（1833 句正则 + 3245 词条遍历 + 220 卡组内匹配）。 */
+       原来每次 render() 都全库重扫（全书句子正则 + 3245 词条遍历 + 220 卡组内匹配）。 */
     let _cmpIdxCache = null, _cmpIdxForS = null, _cmpIdxForV = null;
     function cmpIndex() {
       if (_cmpIdxCache && _cmpIdxForS === SECTIONS && _cmpIdxForV === VOCAB) return _cmpIdxCache;
@@ -4488,17 +4668,9 @@ let listenOn = false;
     }
     /* 标题中英双语映射（只做展示层拼接，不动 SECTIONS/VOCAB/CHAPTERS 数据） */
     const TIT_EN = {
-      '地球与生命': 'Earth & Life', '校园与文化': 'Campus & Culture', '衣食住行': 'Daily Life',
-      '社会与规则': 'Society & Rules', '历史与发明': 'History & Inventions', '身体与时间': 'Body & Time',
-      '第一卷·远行——从课堂到山海极地': 'Vol. 1 · The Journey — From Classroom to Mountains, Seas & Polar Lands',
-      '第二卷·归来——风暴过后是家园': 'Vol. 2 · Homecoming — Home After the Storm',
-      '第三卷·星空菜园——白天种菜夜晚观星': 'Vol. 3 · Starry Garden — Farming by Day, Stargazing by Night',
-      '第四卷·动物救助站——周末义工': 'Vol. 4 · Animal Shelter — Weekend Volunteers',
-      '上篇·新生学期': 'Part 1 · A New Semester', '下篇·文化娱乐周': 'Part 2 · Culture & Entertainment Week',
-      '上篇·旧物改造店': 'Part 1 · The Upcycling Shop', '下篇·老屋餐厅': 'Part 2 · The Old Hall Restaurant',
-      '上篇·跨国列车': 'Part 1 · The Transnational Train', '下篇·街角小店': 'Part 2 · The Corner Shop',
-      '上篇·纪念馆': 'Part 1 · The Memorial Hall', '下篇·发明比赛': 'Part 2 · The Invention Contest',
-      '上篇·备考的一天': 'Part 1 · A Day of Exam Prep', '下篇·奶奶的健康年——全家人的康复与成长': "Part 2 · Grandma's Healthy Year — Recovery for the Whole Family",};    const titEN = t => TIT_EN[t] ? ` <span class="t-en">${esc(TIT_EN[t])}</span>` : '';
+      '校园与文化': 'Campus & Culture', '衣食住行': 'Daily Life', '地球与生命': 'Earth & Life',
+      '历史与发明': 'History & Inventions', '身体与时间': 'Body & Time', '社会与规则': 'Society & Rules',
+    };    const titEN = t => TIT_EN[t] ? ` <span class="t-en">${esc(TIT_EN[t])}</span>` : '';
     /* ── 位置文案的唯一口径（排查报告 A1）──────────────────────────────
        同一件事原先有六种排法：`第3章 5/40`（第二个数没有单位，读者不知道 40 是什么）、
        `第 2/6 篇`（斜杠两侧没空格）、`5 / 40`（连「第」和单位都没有了，还是同一个 paint() 的
@@ -6152,9 +6324,10 @@ let listenOn = false;
     if (idle || NEED_GESTURE) { go(); return; } // iOS：手势内必须同步起播（上面已 cancel，清队列无重叠之忧）
     setTimeout(go, 150);
     }
-    function speakAside(text, acc) {
+    function speakAside(text, acc, cb) {
     // 旁路发音：连播中点词只duck一下，播完自动回到原位续播；token 守卫防连点旧回调抢跑。
     // acc（可选）：'uk'/'us' —— 词卡音标按钮指定口音朗读（词库面板 2026-10-10 照搬 1.0 交互）
+    // cb（可选）：本次旁路朗读结束（或被新播放顶掉）时回调；攻词学一学「先词后句」连读用。
     const wasPlaying = playing, resumeIdx = idx, my = speakToken + 1;
     if (wasPlaying) {
     playing = false;
@@ -6164,8 +6337,11 @@ let listenOn = false;
     // 注意：这里不手动 speakToken++，下面 speak() 内会 ++ 一次使旧链失效；
     // 若提前 ++ 会导致回调里的 my 对不上、播完回不到原位续播
     }
-    speak(text, () => { if (my !== speakToken) return; if (wasPlaying) playFrom(resumeIdx); },
-      acc ? { voiceAcc: acc === 'us' ? 'en-US' : 'en-GB' } : undefined);
+    speak(text, () => {
+      if (my !== speakToken) return;
+      if (wasPlaying) playFrom(resumeIdx);
+      try { if (typeof cb === 'function') cb(); } catch (e) {}
+    }, acc ? { voiceAcc: acc === 'us' ? 'en-US' : 'en-GB' } : undefined);
     }
     let _AC = null;
     function unlockAudio() {
@@ -7436,6 +7612,10 @@ let listenOn = false;
       { id: 'ins-1803-new-syndrome', after: 1803, delta: 1, chapter: 5, localAfter: 6 },
       { id: 'ins-1804-new-tuberculosis', after: 1804, delta: 1, chapter: 5, localAfter: 6 },
       { id: 'ins-1805-new-vaccination', after: 1805, delta: 1, chapter: 5, localAfter: 6 },
+      // 2026-12-17 六篇新故事整体替换：旧 1833 → 新 3309 句，篇序重排（校园→衣食→地球→历史→身体→社会）。
+      // 旧全局句号不能线性顺移，由 StoryMigrate 按「旧篇标题 + 词」语义锚定；这一条只登记总量给校验脚本，
+      // after 设极大值使旧增量逻辑不碰任何序号（语义迁移在 migrateLocalStoryOnce / recompute2 里做）。
+      { id: 'story-v6-2026-12-17', after: 999999999, delta: 1476, chapter: -1, localAfter: 999999999 },
     ];
     function afterIdx(i, s) { return Number.isInteger(i) && i > s.after; }
     function shiftKeyed(map, s) {
@@ -7572,7 +7752,7 @@ let listenOn = false;
     };
     const A = norm(a) || { v: POS_V, by: {} };
     const B = norm(b) || { v: POS_V, by: {} };
-    const out = { v: POS_V, by: {} };
+    const out = { v: POS_V, storyV: 6, by: {} };
     const put = (k, rec) => {
       if (!rec || !Number.isInteger(rec.i)) return;
       const cur = out.by[k];
@@ -7652,7 +7832,7 @@ let listenOn = false;
     if (!c) return;
     const { data: { session } } = await c.auth.getSession();
     if (!session) return;
-    const marks = getMarks().filter(x => x && Number.isInteger(x.i)).map(x => ({ i: x.i, t: x.t || '', u: x.u || 0 }));
+    const marks = getMarks().filter(x => x && Number.isInteger(x.i)).map(x => ({ i: x.i, t: x.t || '', u: x.u || 0, sv: 6 }));
     /* 推之前先读云端再合并（2026-12-11）。旧写法把本地 pos 原样 upsert：
        一台「刚装好、还没拉到」的设备会把空 `{}` 写上去，另一台的位置当场被抹掉。
        现在按篇 merge（t 大的赢），本地没有的篇从云端带回来，两边都不会互相吃掉。 */
@@ -7661,6 +7841,10 @@ let listenOn = false;
       const r = await c.from('user_data').select('pos').eq('user_id', session.user.id).maybeSingle();
       if (r && r.data) remotePos = r.data.pos;
     } catch (e) {}
+    const ctxP = storyManageCtx();
+    if (remotePos && ctxP && window.StoryMigrate && !remotePos.storyV) {
+      try { remotePos = window.StoryMigrate.migratePos(ctxP, remotePos); } catch (e) {}
+    }
     const pos = mergePosMaps(posMap(), remotePos);
     const { error } = await c.from('user_data').upsert(
     { user_id: session.user.id, marks, pos, updated_at: new Date().toISOString() },
@@ -7670,6 +7854,9 @@ let listenOn = false;
     }
     async function cloudPullMarks() {
     try {
+    /* 故事 v6 数据未就绪（boot 早期）时先不拉：旧云端的 marks/pos 句号必须先经 StoryMigrate 迁移，
+       否则会把旧句号直接并进新数据。initApp 数据落地后还会再调一次 cloudPullMarks。 */
+    if (!window.StoryMigrate || typeof SECTIONS === 'undefined' || !SECTIONS.length) return;
     _lastPosPullAt = Date.now();
     const c = (typeof CLOUD !== 'undefined') ? CLOUD.client() : null;
     if (!c) return;
@@ -7685,11 +7872,15 @@ let listenOn = false;
     _markSyncing = true;
     try {
     const byI = new Map();
-    getMarks().forEach(x => { if (x && Number.isInteger(x.i)) byI.set(x.i, { i: x.i, t: x.t || '', u: x.u || 0 }); });
-    data.marks.forEach(x => {
+    const _mctx = storyManageCtx();
+    const _SM = window.StoryMigrate;
+    getMarks().forEach(x => { if (x && Number.isInteger(x.i)) byI.set(x.i, { i: x.i, t: x.t || '', u: x.u || 0, sv: 6 }); });
+    const _remoteMarks = (_mctx && _SM && data.marks.some(x => x && Number(x.sv) !== 6))
+      ? _SM.migrateMarks(_mctx, data.marks) : data.marks;
+    (_remoteMarks || []).forEach(x => {
     if (!x || !Number.isInteger(x.i)) return;
     const cur = byI.get(x.i);
-    if (!cur || (x.u || 0) >= (cur.u || 0)) byI.set(x.i, { i: x.i, t: x.t || '', u: x.u || 0 });
+    if (!cur || (x.u || 0) >= (cur.u || 0)) byI.set(x.i, { i: x.i, t: x.t || '', u: x.u || 0, sv: 6 });
     });
     const merged = [...byI.values()].sort((a, b) => (b.u || 0) - (a.u || 0)).slice(0, 50);
     setMarks(merged); renderMarks();
@@ -7705,7 +7896,12 @@ let listenOn = false;
          ② 挪视图：只有正开着同一篇、且没在播时才把高亮/滚动带过去（不打断正在听的那一句）。 */
     try {
       const localBefore = posMap();
-      const merged = mergePosMaps(localBefore, data.pos);
+      let _remotePos = data.pos;
+      const _pctx = storyManageCtx();
+      if (_remotePos && _pctx && window.StoryMigrate && !_remotePos.storyV) {
+        try { _remotePos = window.StoryMigrate.migratePos(_pctx, _remotePos); } catch (e) {}
+      }
+      const merged = mergePosMaps(localBefore, _remotePos);
       if (JSON.stringify(merged) !== JSON.stringify(localBefore)) { writePosMap(merged); }
       const chKey = String(currentChapter);
       const e = merged.by[chKey];
@@ -8827,7 +9023,11 @@ let listenOn = false;
       function persist2() { ROOT2.savedAt = Date.now(); safeStore(LS_V2, JSON.stringify(ROOT2)); }
       function recompute2() {
         const b = bdHour();
-        const st = ShadowPlan.replay(ROOT2.events, { boundaryHour: b, wordsOf: wordsOfSent, plan: ROOT2.plan });
+        const _sctx = storyManageCtx();
+        const _sentOf = (_sctx && window.StoryMigrate)
+          ? function (s, ev) { return window.StoryMigrate.sentOfEvent(_sctx, ev); }
+          : undefined;
+        const st = ShadowPlan.replay(ROOT2.events, { boundaryHour: b, wordsOf: wordsOfSent, plan: ROOT2.plan, sentOf: _sentOf });
         /* 3.0 的按篇账（repsByArticle）现在住 LS_ARTICLE，不在这份事件根里 ——
            重放只重建引擎认得的 daily，按篇账不再需要「搬回来」这一步（见 loadArticleStats）。 */
         st.legacy = ROOT2.state && ROOT2.state.legacy ? ROOT2.state.legacy : null;
@@ -8847,7 +9047,9 @@ let listenOn = false;
         return !!e && (e.type === 'screen_known' || e.type === 'screen_unknown' ||
           e.type === 'screen_undo' || e.type === 'cloze_correct' || e.type === 'cloze_wrong' ||
           e.type === 'cloze_appeal' || e.type === 'gongci_add' || e.type === 'gongci_target' ||
-          e.type === 'gongci_pause' || e.type === 'gongci_resume');
+          e.type === 'gongci_pause' || e.type === 'gongci_resume' ||
+          e.type === 'gongci_skip' || e.type === 'gongci_exclude' ||
+          e.type === 'gongci_include' || e.type === 'gongci_rectify');
       }
       function compactEvents(events) {
         const seenContact = Object.create(null), lastDayplan = Object.create(null), lastDaystart = Object.create(null);
@@ -8876,7 +9078,12 @@ let listenOn = false;
       /* 2026-10-15 性能：批量记账 —— append / 压缩 / 重放 / 落盘 / 上传排程句级只做一次。
          逐词版 6000 条日志时一句 3 词 ≈ 41ms、20000 条 ≈ 96ms，全是主线程上的全量 replay + stringify。 */
       function push2Many(evs) {
-        for (const ev of evs) { ev.id = ShadowPlan.eventId(ev); ROOT2.events.push(ev); }
+        for (const ev of evs) {
+          /* 新故事 v6 之后产生的事件带 sv:6 标记句号属于新六篇；旧事件没有 sv，
+             recompute2 会经 StoryMigrate.sentOfEvent 语义锚定（事件本身不改写）。 */
+          if (ev && (ev.type === 'contact' || ev.type === 'daystart') && ev.sv == null) ev.sv = 6;
+          ev.id = ShadowPlan.eventId(ev); ROOT2.events.push(ev);
+        }
         if (ROOT2.events.length > EVENTS_CAP) {
           const before = ROOT2.events.length;
           let next = compactEvents(ROOT2.events);
@@ -8909,6 +9116,7 @@ let listenOn = false;
       const GC_ACTIONS = {
         screen_known: 1, screen_unknown: 1, screen_undo: 1, cloze_correct: 1, cloze_wrong: 1,
         cloze_appeal: 1, gongci_add: 1, gongci_target: 1, gongci_pause: 1, gongci_resume: 1,
+        gongci_skip: 1, gongci_exclude: 1, gongci_include: 1, gongci_rectify: 1,
       };
       const GC_NO_WORD = { gongci_target: 1, gongci_pause: 1, gongci_resume: 1 };
       function gongciPush(type, word, extra) {
@@ -8950,6 +9158,17 @@ let listenOn = false;
         const target = ShadowPlan.clampGongciTarget(n);
         push2({ type: 'gongci_target', ts: Date.now(), day: day2(), to: target });
         return target;
+      }
+      /* 历史拼写误判纠偏（攻词 v2）：扫描事件流，仅对“最后一条状态事件是旧版无 mode 的拼写失败”
+         的词追加一条确定性 gongci_rectify 事件；原事件保留不改写，重放按追加事件派生。
+         不猜认识/不认识，只撤回到未验证待认义复测。两台设备各自运行会生成同一个 eventId，幂等去重。 */
+      function gongciRectifyLegacy() {
+        if (!ROOT2) loadRoot();
+        if (!ROOT2 || !Array.isArray(ROOT2.events)) return { added: 0, words: [] };
+        const add = ShadowPlan.gongciLegacyRectifications(ROOT2.events);
+        if (!add.length) return { added: 0, words: [] };
+        push2Many(add);
+        return { added: add.length, words: add.map(function (e) { return e.w; }) };
       }
 
       /* ---------- 事件流上云：只传事实，计划不上传（PRD §12） ----------
@@ -9056,6 +9275,7 @@ let listenOn = false;
             recompute2(); _cachedPlan = null;
             /* 别机发的「今日起点」在这里落地（2026-10-09）：桌面设了起点，手机拉到事件即跟。 */
             try { applyDaystartEvents(); } catch (e) {}
+            try { gongciRectifyLegacy(); } catch (e) {}
             try {
               if (location.hash === '#/gongci' && window.APP3 && window.APP3.route) window.APP3.route();
             } catch (e) {}
@@ -9142,6 +9362,26 @@ let listenOn = false;
         if (ROOT2 && ROOT2.state && ROOT2.state.v === 2 && Array.isArray(ROOT2.events)) {
           // 迁移老账必须在 recompute2 之前：重放会从零重建 daily，把旧的 daily.repsByArticle 抹掉
           migrateArticleStats();
+          /* 六篇新故事 v6：把旧事件句号按词锚到新篇，重建 state.sents/daySentIds/wordSents，
+             并把刷句起点定位到新顺序里第一个未过完词所在句附近。只做一次（ROOT2.storyV）。 */
+          if (Number(ROOT2.storyV) !== 6) {
+            const _ctx = storyManageCtx();
+            if (_ctx && window.StoryMigrate) {
+              try {
+                const SM = window.StoryMigrate;
+                recompute2();
+                const passed = SM.passedWordSet(ROOT2.state);
+                const anchor = SM.findStartAnchor(_ctx, passed);
+                if (passed.size > 0 && ROOT2.plan) {
+                  if (anchor.atEnd) ROOT2.plan.manualStart = null;
+                  else ROOT2.plan.manualStart = { gi: anchor.gi, day: day2(), ts: Date.now(), sv: 6 };
+                  try { ROOT2.plan.todayRange = null; } catch (e) {}
+                }
+                ROOT2.storyV = 6;
+                persist2();
+              } catch (e) { try { dlog('story-migrate-root-fail', (e && e.message) || e); } catch (err) {} }
+            }
+          }
           if (ROOT2.state.eventsSeen !== ROOT2.events.length || !ROOT2.state.gongci || !ROOT2.state.gcDaily ||
               !ROOT2.state.daySentIds || !ROOT2.state.wordSents || !Array.isArray(ROOT2.state.gcPauses) || !ROOT2.state.gcWeekly) {
             recompute2();
@@ -9289,6 +9529,7 @@ let listenOn = false;
           totalSents: SENT_RAW.length, boundaryHour: b, plan: ROOT2.plan,
           scope: scope,
           linear: _linear,
+          tierOf: function (w) { return (typeof WORD_TIERS !== 'undefined' && WORD_TIERS[w]) || 'rec'; },
         });
         _cachedDay = d; _cachedArticle = currentArticle; _cachedManual = _mkey;
         return _cachedPlan;
@@ -10155,7 +10396,7 @@ let listenOn = false;
         /* 「下一句」（口径 A，2026-09-25 用户拍板）：永远去**屏幕上紧挨着的下一句** ——
            哪怕它的词不在今天批次里也照常播、照常记接触（今天 N/M 照实涨），哪怕今天已读过也照去
            （再读一遍本来就是复习）。手动点偏了也跟着屏幕走。原口径「往后找第一条没读的」会把
-           词不在今天队列里的句子整句跳过 —— 他实测从 hydrogen 句点下一句直接跳过 Leo 句，看着像 bug。
+           词不在今天队列里的句子整句跳过 —— 他实测从 hydrogen 句点下一句直接跳过下一句，看着像 bug。
            本篇走到头才回队列：往后找队列里第一句还没读的（跨章由 revealTaskPos 兜住），
            队列也没有 → goToNextTask 的 found<0 直接收工（原「端 ②」随 2026-10-10 挖空选词删除）。 */
         const curLocal = idx;
@@ -10845,8 +11086,15 @@ let listenOn = false;
           const cur = ROOT2.plan.manualStart;
           if (cur && Number.isInteger(cur.gi) && (cur.ts || 0) >= (best.ts || 0)) return false;
           _cachedPlan = null; _cachedDay = ''; _cachedManual = '';
-          if (best.gi >= 0 && best.gi < SENT_RAW.length) {
-            ROOT2.plan.manualStart = { gi: best.gi, day: day2(), ts: best.ts || Date.now() };
+          let _bgi = best.gi;
+          if (Number(best.sv) !== 6 && _bgi >= 0) {
+            try {
+              const _dc = storyManageCtx();
+              if (_dc && window.StoryMigrate) _bgi = window.StoryMigrate.mapOldSentence(_dc, _bgi);
+            } catch (e2) {}
+          }
+          if (_bgi >= 0 && _bgi < SENT_RAW.length) {
+            ROOT2.plan.manualStart = { gi: _bgi, day: day2(), ts: best.ts || Date.now(), sv: 6 };
             /* 与 setManualStart 同款：只清旧钉 —— 刷句模式的线现算，不再写手动钉（2026-10-10）。 */
             try { ROOT2.plan.todayRange = null; } catch (e2) {}
           } else {
@@ -11156,7 +11404,7 @@ let listenOn = false;
         /* ts（2026-10-09）：manualStart 事件化后，跨设备按 ts 定谁最新 —— 本机写入也要带。
            2026-10-10 接力规则：设置即书签，持续有效直到改回自动；不带 resolvedDay，
            让 manualStartToday 明天第一次读取时按接触账冻结接力起点。 */
-        ROOT2.plan.manualStart = { gi: gi, day: day2(), ts: Date.now() };
+        ROOT2.plan.manualStart = { gi: gi, day: day2(), ts: Date.now(), sv: 6 };
         /* 起点一改，旧的记忆模式钉子作废 —— 刷句模式的线现算（与队列同一条规则，
            全局 = [gi, gi+N-1]，按篇 = 到篇末），不再走钉子（2026-10-10）。 */
         try { ROOT2.plan.todayRange = null; } catch (e) {}
@@ -11166,7 +11414,7 @@ let listenOn = false;
            manualStart 原来只写本机 LS_V2，事件流里没有它的位置，别的设备永远看不到。
            现在随 daystart 事件走既有 shadow_events 通道（dayplan 同款），对端拉取时
            applyDaystartEvents 重放应用。 */
-        try { push2({ type: 'daystart', day: day2(), gi: gi, ts: Date.now() }); } catch (e) {}
+        try { push2({ type: 'daystart', day: day2(), gi: gi, ts: Date.now(), sv: 6 }); } catch (e) {}
         _cachedPlan = null; _cachedDay = ''; _cachedManual = '';
         if (taskMode) {
           try { syncQueueFromPlan(); } catch (e) {}
@@ -11185,7 +11433,7 @@ let listenOn = false;
         try { if (ROOT2 && ROOT2.plan) { ROOT2.plan.manualStart = null; ROOT2.plan.todayRange = null; savePlan(); } } catch (e) {}
         _cachedPlan = null; _cachedDay = ''; _cachedManual = '';
         /* 清空同样上云（gi:-1 = 清除标记），别的设备才能跟着回到自动（2026-10-09）。 */
-        try { push2({ type: 'daystart', day: day2(), gi: -1, ts: Date.now() }); } catch (e) {}
+        try { push2({ type: 'daystart', day: day2(), gi: -1, ts: Date.now(), sv: 6 }); } catch (e) {}
         try { closeStartPicker(); } catch (e) {}
         if (taskMode) {
           try { syncQueueFromPlan(); } catch (e) {}
@@ -12073,6 +12321,7 @@ let listenOn = false;
       function init() {
         loadPlan(); loadProg();
         try { loadRoot(); } catch (e) { dlog('root-load-fail', (e && e.message) || e); }
+        try { gongciRectifyLegacy(); } catch (e) { dlog('gongci-rectify-fail', (e && e.message) || e); }
         if (plan) {
           buildQueue();
           updateBtn();
@@ -12158,7 +12407,10 @@ let listenOn = false;
         get progress() { return prog; },
         recordRep, buildQueue, updateMarkers, updateBtn, paintLighting,
         loadRoot, todayPlan, state: () => ROOT2 && ROOT2.state, events: () => (ROOT2 && ROOT2.events) || [],
-        gongciPush, gongciPushMany, gongciSetTarget,
+        gongciPush, gongciPushMany, gongciSetTarget, gongciRectifyLegacy,
+        gongciSkip: function (word, kind, extra) { return gongciPush('gongci_skip', word, Object.assign({ kind: kind || 'screen' }, extra || {})); },
+        gongciExclude: function (word, kind) { return gongciPush('gongci_exclude', word, { kind: kind || 'one' }); },
+        gongciInclude: function (word) { return gongciPush('gongci_include', word, { kind: 'undo' }); },
         gongciPause: function (days) { return gongciPush('gongci_pause', null, { days: ShadowPlan.clampPauseDays(days) }); },
         gongciResume: function () { return gongciPush('gongci_resume', null, {}); },
         pendingEvents, cloudPush, cloudPull, cloudSync, retrySync, syncHintText,

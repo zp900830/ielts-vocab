@@ -203,7 +203,7 @@ test.describe('字距方案 B · 注音式（只词义）', () => {
      迭代至稳定，末端保界）。
      反向验证：注释掉 clampGloss 的松弛段（只留单条夹紧）→ 本用例首断言即红
      （基线 27 对；clay×artifact gap = −27px 压字）。 */
-  test('相邻注音互不压字：900px 全篇 0 对交叠，clay×artifact 净空 ≥3px', async ({ page }) => {
+  test('相邻注音互不压字：900px 全篇 0 对交叠，相邻注音净空 ≥3px', async ({ page }) => {
     await page.setViewportSize({ width: 900, height: 1100 });
     // 指定进「衣食住行」篇（clay/artifact 样本在这篇；默认第一篇不含该样本，会变成空断言）
     await page.goto(`${rootUrl}/index.html#/home`);
@@ -245,24 +245,48 @@ test.describe('字距方案 B · 注音式（只词义）', () => {
           }
         }
       }
-      // 用户报障样本：clay × artifact（同一句、紧邻的两个目标词）
+      // 相邻注音净空样本：优先旧报障词 clay × artifact（若新故事仍同句相邻），
+      // 否则取正文里同句任意两个相邻目标词（新六篇文本变了，不再依赖旧样本位置）。
+      let g1el: Element | null = null, g2el: Element | null = null;
       const clay = [...document.querySelectorAll('.sec .para .w')].find((x) => (x as HTMLElement).dataset.disp === 'clay');
       const art = [...document.querySelectorAll('.sec .para .w')].find((x) => (x as HTMLElement).dataset.disp === 'artifact');
+      if (clay && art && clay.closest('.sent') === art.closest('.sent')) {
+        g1el = clay.closest('.wg')!.querySelector('.gl');
+        g2el = art.closest('.wg')!.querySelector('.gl');
+      } else {
+        // 取同一视觉行上的相邻两条注音（两词可能换行；换行的 x 差没有意义）
+        outerPair: for (const sent of visParas) {
+          const gls = [...sent.querySelectorAll('.wg > .gl')] as HTMLElement[];
+          for (let i = 0; i < gls.length; i++) {
+            const a = gls[i].getBoundingClientRect();
+            if (!a.width) continue;
+            for (let j = i + 1; j < gls.length; j++) {
+              const b = gls[j].getBoundingClientRect();
+              if (!b.width) continue;
+              if (Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2) {
+                g1el = b.left >= a.left ? gls[i] : gls[j];
+                g2el = b.left >= a.left ? gls[j] : gls[i];
+                break outerPair;
+              }
+            }
+          }
+        }
+      }
       let gap: number | null = null;
       let texts = '';
-      if (clay && art) {
-        const g1 = clay.closest('.wg')!.querySelector('.gl')!.getBoundingClientRect();
-        const g2 = art.closest('.wg')!.querySelector('.gl')!.getBoundingClientRect();
+      if (g1el && g2el) {
+        const g1 = g1el.getBoundingClientRect();
+        const g2 = g2el.getBoundingClientRect();
         gap = Math.round((g2.left - g1.right) * 10) / 10;
-        texts = `${clay.closest('.wg')!.querySelector('.gl')!.textContent} / ${art.closest('.wg')!.querySelector('.gl')!.textContent}`;
+        texts = `${g1el.textContent} / ${g2el.textContent}`;
       }
       return { overlap, worst: Math.round(worst), total, gap, texts };
     });
 
     expect(r.total, '要有足量注音样本').toBeGreaterThan(300);
     expect(r.overlap, `全篇注音交叠对数应为 0（最狠一对 ${r.worst}px）`).toBe(0);
-    expect(r.gap, `该篇应含 clay/artifact 两个目标词（篇目选择或数据变了？样本 ${r.texts}）`).not.toBeNull();
-    expect(r.gap!, `clay×artifact 相邻注音净空应 ≥3px（基线 −27px 压字；实测 ${r.gap}px）`).toBeGreaterThanOrEqual(3);
+    expect(r.gap, '该篇正文应有一句含两个目标词（可直接量相邻注音净空）').not.toBeNull();
+    expect(r.gap!, `相邻注音净空应 ≥3px（旧样本 clay×artifact 基线 −27px 压字；实测 ${r.texts} = ${r.gap}px）`).toBeGreaterThanOrEqual(3);
   });
 
   /* AB 交互面 × 注音（2026-10-12 复盘补）：
@@ -299,6 +323,8 @@ test.describe('字距方案 B · 注音式（只词义）', () => {
       }
       if (!hit) return null;
       const idx = sents.indexOf(hit);
+      const glProbe = hit.querySelector('.wg > .gl') as HTMLElement;
+      const mlBefore = getComputedStyle(glProbe).marginLeft;   // 基线（样本可能被栏口自然夹紧）
 
       /* 2) 真实链路设 A：toggleAB（arm）→ abTap（收 A，paintAB 里触发注音重夹） */
       toggleAB();
@@ -320,6 +346,7 @@ test.describe('字距方案 B · 注音式（只词义）', () => {
       const badge = { left: f.left - 4, top: f.top - 10, right: f.left - 4 + pbr.width, bottom: f.top - 10 + pbr.height };
       const out = {
         disp: hit.querySelector('.w')!.getAttribute('data-disp') || '',
+        mlBefore,
         shifted: getComputedStyle(gl).marginLeft,
         gap: Math.round(gr.left - badge.right),       // 注音左缘 - 徽标右缘
         overlap: gr.left < badge.right && gr.right > badge.left && gr.top < badge.bottom && gr.bottom > badge.top,
@@ -353,13 +380,13 @@ test.describe('字距方案 B · 注音式（只词义）', () => {
 
     expect(r, '真实数据里应有「句首注音会伸进徽标区」的样本（没有则数据/渲染有变，锁需重评）').not.toBeNull();
     expect(r!.marked, '设 A 后句子应挂 ab-a').toBe(true);
-    expect(r!.shifted, `让位生效（样本 ${r!.disp}，marginLeft=${r!.shifted}）`).not.toBe('0px');
+    expect(r!.shifted, `让位生效（样本 ${r!.disp}，基线 ${r!.mlBefore} → marginLeft=${r!.shifted}）`).not.toBe(r!.mlBefore);
     expect(r!.gap, `注音左缘应让开徽标右缘（间隙 ${r!.gap}px）。首行位置注音与徽标 y 必重叠，` +
       'x 相交即为真重叠——间隙必须 ≥ 4px').toBeGreaterThanOrEqual(4);
     expect(r!.overlap, 'AB 徽标与注音不得重叠').toBe(false);
     expect(r!.regionCross, `A-B 区间框上边框不得横穿 A 句首行注音（框顶 ${r!.regionTop}px）`).toBe(false);
     expect(r!.regionGap, `区间框上边框底到注音顶应有净空（实测 ${r!.regionGap}px ≥ 2）`).toBeGreaterThanOrEqual(2);
     expect(r!.markedAfterCancel, '取消后 ab-a 应移除').toBe(false);
-    expect(r!.mlAfterCancel, '取消后注音应归位（重夹回 0px）').toBe('0px');
+    expect(r!.mlAfterCancel, `取消后注音应归位（重夹回基线 ${r!.mlBefore}）`).toBe(r!.mlBefore);
   });
 });
