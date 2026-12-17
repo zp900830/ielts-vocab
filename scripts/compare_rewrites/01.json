@@ -1,0 +1,458 @@
+{
+  "endanger-jeopardise": {
+    "endanger": {
+      "core": "核心是让人、动物或健康陷入危险，重点在「有生命的东西可能受害」。",
+      "use": "多接 animals、lives、health 这类宾语，不常接计划或项目。"
+    },
+    "jeopardise": {
+      "core": "核心是让项目、机会或前程面临失败的风险。",
+      "use": "多接 project、chance、future 这类抽象成果，语气比 endanger 正式。"
+    }
+  },
+  "degrade-deteriorate": {
+    "degrade": {
+      "core": "核心是质量、材料或环境被磨损而降级。",
+      "use": "可及物也可不及物，常写土壤、河岸、材料变差，也可指贬低人或降低等级。"
+    },
+    "deteriorate": {
+      "core": "核心是状况自己越来越糟，程度通常更明显。",
+      "use": "不及物动词，常写天气、健康、关系或环境持续恶化。"
+    }
+  },
+  "flat-smooth": {
+    "flat": {
+      "core": "核心是表面平坦、不起伏，或英式口语里的公寓。",
+      "use": "作形容词多写地形和截面，作名词在租房语境里指一套公寓。"
+    },
+    "smooth": {
+      "core": "核心是表面光滑、不粗糙，也可引申为顺利。",
+      "use": "可作形容词或动词，常写手感、质地、过程顺畅，也能说 smooth the way。"
+    }
+  },
+  "mild-moderate": {
+    "mild": {
+      "core": "核心是程度轻、刺激小，或天气温和、性情温顺。",
+      "use": "常搭 weather、mild sun、mild flavor、mild illness，强调不猛烈。"
+    },
+    "moderate": {
+      "core": "核心是数量、强度或速度处在适中的中间水平。",
+      "use": "常搭 moderate pace、moderate amount、moderate exercise，强调不过量也不过少。"
+    }
+  },
+  "damp-humid": {
+    "damp": {
+      "core": "核心是物件带潮气、摸上去湿凉，潮气通常不重。",
+      "use": "常写 damp clothes、damp coats、damp walls，多落在具体东西上。"
+    },
+    "humid": {
+      "core": "核心是空气或环境潮湿闷热，含水汽多。",
+      "use": "常写 humid air、humid weather、humid summer，多落在空气或天气上。"
+    }
+  },
+  "outskirts-suburb": {
+    "outskirts": {
+      "core": "核心是城市外围、边缘地带，常用复数形式。",
+      "use": "常说 on the outskirts of town，强调离中心远的边角位置。"
+    },
+    "suburb": {
+      "core": "核心是城市周边的居住区或市郊城镇。",
+      "use": "可数名词，常说 a quiet suburb、suburb stop，强调住宅区本身。"
+    }
+  },
+  "contaminate-pollution": {
+    "contaminate": {
+      "core": "动词，核心是把东西弄脏、让水或食物含有害物质。",
+      "use": "及物动词，常写 contaminate water、contaminate food、be contaminated by waste。"
+    },
+    "pollution": {
+      "core": "名词，核心是污染这件事或污染物本身。",
+      "use": "不可数名词，常写 air pollution、water pollution、reduce pollution。"
+    }
+  },
+  "grand-magnificent": {
+    "grand": {
+      "core": "核心是规模宏大、气派庄重，也可指重大。",
+      "use": "常作定语，搭 grand building、grand relief model、grand plan，偏规模与气势。"
+    },
+    "magnificent": {
+      "core": "核心是景色或事物壮丽得令人赞叹。",
+      "use": "常作表语或定语，搭 magnificent view、magnificent sunset，偏视觉震撼。"
+    }
+  },
+  "heaven-paradise": {
+    "heaven": {
+      "core": "核心是宗教里的天国、天堂，也可口语说「太好了」。",
+      "use": "常写 go to heaven、in heaven，宗教色彩比 paradise 强。"
+    },
+    "paradise": {
+      "core": "核心是完美如天堂的地方或乐园。",
+      "use": "可数名词，常写 a tropical paradise、a paradise for birds、tax haven 之外不作避税含义。"
+    }
+  },
+  "dense-intensive": {
+    "dense": {
+      "core": "核心是东西挤得密、密度高。",
+      "use": "常写 dense forest、dense flax、dense population，强调单位空间里数量多。"
+    },
+    "intensive": {
+      "core": "核心是短时间内高强度、集中投入的。",
+      "use": "常写 intensive sampling、intensive course、intensive care，强调力度和强度。"
+    }
+  },
+  "natural-nature": {
+    "nature": {
+      "core": "核心是自然界，也可指人或事物的本性。",
+      "use": "名词，常写 in nature、human nature、the beauty of nature。"
+    },
+    "natural": {
+      "core": "核心是自然形成的、天然的，也可指正常的。",
+      "use": "形容词，常写 natural park、natural resources、natural reaction。"
+    }
+  },
+  "gas-petrol": {
+    "gas": {
+      "core": "核心是气体或煤气，美式口语里也可指汽油。",
+      "use": "常写 gas ring、natural gas、gas station；说燃料时多用于美式英语。"
+    },
+    "petrol": {
+      "core": "核心是汽油，英式英语常用词。",
+      "use": "不可数名词，常写 buy petrol、petrol station；美式英语更常说 gas 或 gasoline。"
+    }
+  },
+  "mat-rug": {
+    "mat": {
+      "core": "核心是铺在门口或地面的薄垫，常用来挡灰或防滑。",
+      "use": "常写 door mat、rubber mat、bath mat，通常较薄、易清洗。"
+    },
+    "rug": {
+      "core": "核心是铺在地上的小地毯，带织物质感。",
+      "use": "常写 woven rug、rug by the bed，通常比 mat 厚、面积也可大可小。"
+    }
+  },
+  "fridge-refrigerator": {
+    "fridge": {
+      "core": "核心是冰箱的口语说法，日常对话最常用。",
+      "use": "可数名词，常写 in the fridge、small fridge，口语和家庭场景更自然。"
+    },
+    "refrigerator": {
+      "core": "核心是冰箱的正式说法，也可用于广告或说明书。",
+      "use": "可数名词，常写 an old refrigerator、refrigerator door，语气比 fridge 正式。"
+    }
+  },
+  "gem-jewel": {
+    "gem": {
+      "core": "核心是经过切割打磨的宝石，也可指珍贵的人或物。",
+      "use": "可数名词，常写 a green gem、precious gem、gemstone；偏重单颗宝石。"
+    },
+    "jewel": {
+      "core": "核心是珠宝首饰或镶嵌好的宝石，也可指珍宝。",
+      "use": "可数名词，常写 a jewel box、jewelry；拼写 jewelry 为美式英语。"
+    }
+  },
+  "adorn-embellish-ornament": {
+    "adorn": {
+      "core": "动词，核心是给某物添上装饰让它更好看。",
+      "use": "及物动词，常写 adorn the wall with flowers、be adorned with jewelry，语气较正式。"
+    },
+    "embellish": {
+      "core": "动词，核心是美化装饰，也可指给故事添油加醋。",
+      "use": "及物动词，常写 embellish a dress、embellish the facts，既可指实物也可指叙述。"
+    },
+    "ornament": {
+      "core": "名词，核心是装饰品或点缀物。",
+      "use": "可数名词，常写 a brass ornament、Christmas ornaments；作动词时偏正式。"
+    }
+  },
+  "costume-garment": {
+    "costume": {
+      "core": "核心是为演戏、节日或角色扮演穿的服装。",
+      "use": "可数名词，常写 a theater costume、costume party，强调特定场合的装扮。"
+    },
+    "garment": {
+      "core": "核心是衣物、外衣，偏行业或书面用语。",
+      "use": "可数名词，常写 a woolen garment、garment factory，泛指一件衣服。"
+    }
+  },
+  "elegance-grace": {
+    "grace": {
+      "core": "核心是动作或姿态的优雅从容，也可指恩典。",
+      "use": "不可数名词，常写 with grace、dance with grace，强调举止的自然美感。"
+    },
+    "elegance": {
+      "core": "核心是样式、设计或气质的高雅精致。",
+      "use": "不可数名词，常写 quiet elegance、the elegance of the design，强调品味和格调。"
+    }
+  },
+  "cosmetics-makeup": {
+    "cosmetics": {
+      "core": "核心是化妆品这一类产品，常用复数。",
+      "use": "复数名词，常写 a cosmetics counter、cosmetics brand，偏商品和行业用语。"
+    },
+    "makeup": {
+      "core": "核心是脸上的妆容或化妆品，口语最常用。",
+      "use": "不可数名词，常写 wear makeup、test makeup、makeup bag，既指产品也指妆效。"
+    }
+  },
+  "purse-wallet": {
+    "purse": {
+      "core": "核心是女用小手包或装零钱的小钱包。",
+      "use": "可数名词，常写 a coin purse、in her purse，英式英语里也可泛指钱包。"
+    },
+    "wallet": {
+      "core": "核心是放银行账户和现金的折叠钱包。",
+      "use": "可数名词，常写 a lost wallet、leather wallet，男女通用。"
+    }
+  },
+  "belt-strap": {
+    "belt": {
+      "core": "核心是围在腰上的腰带，或机器上的环形传送带。",
+      "use": "可数名词，常写 a leather belt、safety belt、conveyor belt。"
+    },
+    "strap": {
+      "core": "核心是细长的带子，用来背、提或固定东西。",
+      "use": "可数名词，常写 a bag strap、watch strap、shoulder strap。"
+    }
+  },
+  "refectory-restaurant": {
+    "refectory": {
+      "core": "核心是学校或机构内部的食堂。",
+      "use": "可数名词，常写 the university refectory、school refectory，不对公众营业。"
+    },
+    "restaurant": {
+      "core": "核心是对外营业、可以点菜付费的餐馆。",
+      "use": "可数名词，常写 a small restaurant、Chinese restaurant，适用各种价位的餐饮店。"
+    }
+  },
+  "corn-grain": {
+    "corn": {
+      "core": "核心是玉米，美式英语里也泛指谷物。",
+      "use": "不可数名词或作可数个数时说 sweet corn、corn cob；指玉米棒常用 ear of corn。"
+    },
+    "grain": {
+      "core": "核心是谷物颗粒或粮食，也可指细小的颗粒。",
+      "use": "可数或不可数，常写 grains of rice、whole grains、a grain of sand。"
+    }
+  },
+  "delicious-tasty-yummy": {
+    "delicious": {
+      "core": "核心是味道好、令人享受，语气最通用。",
+      "use": "形容词，常写 delicious food、delicious noodles，正式口语都能用。"
+    },
+    "tasty": {
+      "core": "核心是好吃、可口，语气比 delicious 口语化。",
+      "use": "形容词，常写 tasty snack、tasty dessert，多修饰食物本身。"
+    },
+    "yummy": {
+      "core": "核心是好吃，带亲切或孩子气的口语色彩。",
+      "use": "形容词，常写 yummy cake、honestly yummy，适合日常闲聊和非正式场合。"
+    }
+  },
+  "tasty-yummy": {
+    "tasty": {
+      "core": "核心是可口、味道不错，口语里很常用。",
+      "use": "形容词，常写 tasty meal、tasty snack，修饰食物或饮料。"
+    },
+    "yummy": {
+      "core": "核心是好吃，语气更轻松可爱，偏儿童或熟人之间。",
+      "use": "形容词，常写 yummy cookies、looks yummy，少用于正式书面语。"
+    }
+  },
+  "construct-erection": {
+    "construct": {
+      "core": "动词，核心是建造、搭建或构建。",
+      "use": "及物动词，常写 construct a bridge、construct a clinic、construct an argument。"
+    },
+    "erection": {
+      "core": "名词，核心是建造过程或竖立的建筑物结构。",
+      "use": "可数或不可数，常写 the erection of a scaffold、steel erection，建筑工程语境较正式。"
+    }
+  },
+  "dwelling-reside": {
+    "reside": {
+      "core": "动词，核心是居住在某地，语气正式。",
+      "use": "不及物动词，常写 reside in a city、reside near campus，多用于文件或正式介绍。"
+    },
+    "dwelling": {
+      "core": "名词，核心是住宅、住所，偏法律或书面语。",
+      "use": "可数名词，常写 a small dwelling、dwelling house，强调房屋本身。"
+    }
+  },
+  "hut-shed": {
+    "hut": {
+      "core": "核心是简陋的小屋或棚屋，常供临时遮风挡雨。",
+      "use": "可数名词，常写 a beach hut、mountain hut、wooden hut。"
+    },
+    "shed": {
+      "core": "核心是院子或工地旁的小棚屋，也可作动词表示脱落、摆脱。",
+      "use": "可数名词，常写 a garden shed、tool shed；作动词常写 shed leaves、shed tears。"
+    }
+  },
+  "cottage-hut": {
+    "cottage": {
+      "core": "核心是乡村里的小房子，通常有窗有院、适合居住。",
+      "use": "可数名词，常写 a country cottage、cottage with a garden，带温馨居住感。"
+    },
+    "hut": {
+      "core": "核心是简单的小木屋或棚屋，设施通常更简陋。",
+      "use": "可数名词，常写 a beach hut、fishing hut，多指临时或度假用的简屋。"
+    }
+  },
+  "living room-parlour": {
+    "living room": {
+      "core": "核心是家里起居、会客和放松的客厅。",
+      "use": "可数名词，常写 in the living room、arrange chairs in the living room，日常最通用。"
+    },
+    "parlour": {
+      "core": "核心是老式或正式住宅的客厅、接待室。",
+      "use": "可数名词，常写 in the parlour、funeral parlour，英式拼写 parlour，美式常用 parlor。"
+    }
+  },
+  "complex-mall": {
+    "complex": {
+      "core": "核心是综合建筑群，也可作形容词表示复杂。",
+      "use": "可数名词，常写 a sports complex、shopping complex；作形容词常写 a complex problem。"
+    },
+    "mall": {
+      "core": "核心是大型购物中心，里面通常有很多商店。",
+      "use": "可数名词，常写 a shopping mall、mall by the harbor，美式英语更常用。"
+    }
+  },
+  "entrance-entry": {
+    "entrance": {
+      "core": "核心是建筑物的入口或进入的动作。",
+      "use": "可数名词，常写 main entrance、at the entrance、entrance exam，偏具体门口。"
+    },
+    "entry": {
+      "core": "核心是进入的通道，也可指条目、参赛作品或入境。",
+      "use": "可数名词，常写 rear entry、dictionary entry、entry fee，含义比 entrance 更广。"
+    }
+  },
+  "exterior-outward": {
+    "exterior": {
+      "core": "核心是建筑或物体的外部、外表。",
+      "use": "可数名词或形容词，常写 the exterior of the house、exterior wall，偏具体外表面。"
+    },
+    "outward": {
+      "core": "核心是朝外的方向，或表面上看得见的。",
+      "use": "副词或形容词，常写 open outward、outward appearance，强调向外或表面。"
+    }
+  },
+  "exterior-external-outside": {
+    "exterior": {
+      "core": "核心是建筑物或物体的外表部分。",
+      "use": "可数名词或形容词，常写 exterior paint、the exterior of the house，多指实体外表面。"
+    },
+    "external": {
+      "core": "核心是外部的、来自外界的，与 internal 相对。",
+      "use": "形容词，常写 external walls、external pressure、external examiner，可指实体也可指抽象因素。"
+    },
+    "outside": {
+      "core": "核心是在外面、外部，也可作介词或副词。",
+      "use": "名词、形容词、副词或介词，常写 from the outside、outside the door、outside world。"
+    }
+  },
+  "inner-interior-internal": {
+    "inner": {
+      "core": "核心是内部的、靠里的，也可指内心的。",
+      "use": "形容词，常写 inner rooms、inner circle、inner peace，多作定语。"
+    },
+    "interior": {
+      "core": "核心是建筑物内部或室内空间，也可指内陆。",
+      "use": "名词或形容词，常写 the interior was honest、interior design、interior walls。"
+    },
+    "internal": {
+      "core": "核心是内部的、机构内部的或体内的。",
+      "use": "形容词，常写 internal parts、internal walls、internal affairs，偏正式和抽象。"
+    }
+  },
+  "itinerary-route": {
+    "itinerary": {
+      "core": "核心是旅行或出差的详细行程安排。",
+      "use": "可数名词，常写 a travel itinerary、break itinerary、print the itinerary，强调日程表。"
+    },
+    "route": {
+      "core": "核心是从一地到另一地所走的路线。",
+      "use": "可数名词，常写 bus route、take a scenic route、route map，强调路径本身。"
+    }
+  },
+  "lorry-truck": {
+    "lorry": {
+      "core": "核心是卡车，英式英语常用词。",
+      "use": "可数名词，常写 a old lorry、lorry driver，多见于英国或英联邦语境。"
+    },
+    "truck": {
+      "core": "核心是卡车，美式英语最常用，也可指铁路货车。",
+      "use": "可数名词，常写 a flour truck、pickup truck、truck driver，美式拼写和用法。"
+    }
+  },
+  "sailor-seaman": {
+    "sailor": {
+      "core": "核心是水手、海员，也可指海军士兵。",
+      "use": "可数名词，常写 a sailor-themed room、experienced sailor，日常和文学都常用。"
+    },
+    "seaman": {
+      "core": "核心是海员、水兵，偏正式或航海职业称谓。",
+      "use": "可数名词，常写 an old seaman、merchant seaman，多用于证书、新闻或正式介绍。"
+    }
+  },
+  "railroad-railway": {
+    "railroad": {
+      "core": "核心是铁路，美式英语常用拼写。",
+      "use": "可数名词，常写 railroad freight、railroad station，美式文本和搭配更常见。"
+    },
+    "railway": {
+      "core": "核心是铁路，英式英语常用拼写。",
+      "use": "可数名词，常写 railway station、railway line，英联邦文本更常见。"
+    }
+  },
+  "defer-delay": {
+    "defer": {
+      "core": "核心是把计划或决定推迟到以后再做，语气较正式。",
+      "use": "及物动词，常写 defer the decision、defer a menu，常带「暂缓、延后处理」意味。"
+    },
+    "delay": {
+      "core": "核心是使进度变慢或时间后移，也可作名词。",
+      "use": "动词或名词，常写 delay the flight、a long delay，强调误点或耽误。"
+    }
+  },
+  "package-parcel": {
+    "package": {
+      "core": "核心是包装好的包裹或一套方案，也可作动词包装。",
+      "use": "可数名词，常写 a package of books、package delivery；作动词写 package the goods。"
+    },
+    "parcel": {
+      "core": "核心是用纸或盒子包好寄送的包裹。",
+      "use": "可数名词，常写 a parcel for the manager、send a parcel，英式英语更常用。"
+    }
+  },
+  "speed-velocity": {
+    "speed": {
+      "core": "核心是速度快慢的日常说法。",
+      "use": "名词或动词，常写 high speed、at full speed、speed up，生活场景通用。"
+    },
+    "velocity": {
+      "core": "核心是速度的物理量，带方向和大小，偏科学用语。",
+      "use": "名词，常写 at surprising velocity、wind velocity，多用于物理、工程或正式写作。"
+    }
+  },
+  "importance-significance": {
+    "importance": {
+      "core": "核心是重要性的通用说法。",
+      "use": "不可数名词，常写 real importance、attach importance to、of great importance。"
+    },
+    "significance": {
+      "core": "核心是意义、分量，常指某事的深层价值或象征意义。",
+      "use": "不可数名词，常写 historical significance、the significance of the finding，比 importance 更正式。"
+    }
+  },
+  "abroad-overseas": {
+    "abroad": {
+      "core": "核心是在国外、到国外，只作副词。",
+      "use": "副词，常写 study abroad、go abroad、live abroad，不能直接修饰名词。"
+    },
+    "overseas": {
+      "core": "核心是海外的、在海外，可作副词或形容词。",
+      "use": "副词或形容词，常写 move overseas、overseas students、overseas market，可放在名词前。"
+    }
+  }
+}
