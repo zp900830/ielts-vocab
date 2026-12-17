@@ -1,0 +1,661 @@
+{
+ "version": "2026-12-17",
+ "title": "六篇故事脉络",
+ "lead": "陈屿（Chen Yu），32 岁，做了十年软件产品设计（UX），辞职来到新西兰虚构的海滨大学城 Portside，读环境数据科学硕士。",
+ "setting": "Portside：新西兰虚构海滨大学城，有校园山坡、海港、木板房、集市、博物馆与 maker space。",
+ "characters": [
+  {
+   "name": "陈屿（Chen Yu）",
+   "role": "主角",
+   "desc": "32 岁，十年 UX 产品设计经验；辞职到 Portside 读环境数据科学硕士。一边适应全英文校园与海边生活，一边把旧手艺带进新专业。"
+  },
+  {
+   "name": "Sam",
+   "role": "本地室友",
+   "desc": "Portside 本地人，陈屿的合租室友；做木工、起得早，说话直，常把陈屿拉回日常节奏。"
+  },
+  {
+   "name": "Aroha",
+   "role": "毛利裔同学",
+   "desc": "环境数据科学同学，熟悉本地海岸与社区，带着陈屿进入田野调查和毛利社区语境。"
+  },
+  {
+   "name": "Professor Hartley",
+   "role": "导师",
+   "desc": "陈屿的硕士导师，要求严格，既盯引用规范也盯田野证据；带学生做海岸侵蚀课题。"
+  },
+  {
+   "name": "Mrs Patel",
+   "role": "房东",
+   "desc": "陈屿的房东，贴招租海报、修水管、算账收租；在衣食住行篇里既难缠也讲理。"
+  },
+  {
+   "name": "老周（Lao Zhou）",
+   "role": "中餐馆老板",
+   "desc": "Portside 中餐馆老板，给陈屿一份餐馆兼职；在市井烟火里教他算账与看合同。"
+  },
+  {
+   "name": "奶奶",
+   "role": "家人",
+   "desc": "陈屿的奶奶。隔着时差牵挂孙子，身体亮红灯住院，让陈屿重新掂量时间与取舍。"
+  },
+  {
+   "name": "Mia",
+   "role": "博物馆策展助理",
+   "desc": "Portside 博物馆策展助理；和陈屿一起整理移民史展览、考证老照片与处理归属争议。"
+  }
+ ],
+ "subplots": [
+  {
+   "name": "半工半读",
+   "desc": "在中餐馆兼职，算清时薪与工时，确认每周 20 小时兼职收入能 cover 房租和吃饭。"
+  },
+  {
+   "name": "硬件爱好",
+   "desc": "从 maker space 夜访埋下种子，到做出第一个传感器原型；爱好先行，不谈变现。"
+  },
+  {
+   "name": "自媒体 / AI 短剧探索",
+   "desc": "只练手、攒素材，顺手记录留学生活；学生签证不能自雇赚钱，所以拒绝付费推广。"
+  }
+ ],
+ "chapters": [
+  {
+   "key": "01",
+   "title": "校园与文化",
+   "summary": "抵达 Portside、选课与研讨会沉默、引用风波答辩、maker space 夜访埋下硬件种子。",
+   "sourceFile": "01-校园与文化.md",
+   "sentenceCount": 626,
+   "targetCount": 623,
+   "wordCount": 623,
+   "scenes": [
+    {
+     "n": 1,
+     "title": "抵达与迎新",
+     "heading": "场景1 抵达与迎新",
+     "startPara": 0,
+     "paraCount": 9,
+     "startSent": 0,
+     "sentCount": 54
+    },
+    {
+     "n": 2,
+     "title": "宿舍第一夜",
+     "heading": "场景2 宿舍第一夜",
+     "startPara": 9,
+     "paraCount": 11,
+     "startSent": 54,
+     "sentCount": 58
+    },
+    {
+     "n": 3,
+     "title": "选课",
+     "heading": "场景3 选课",
+     "startPara": 20,
+     "paraCount": 7,
+     "startSent": 112,
+     "sentCount": 55
+    },
+    {
+     "n": 4,
+     "title": "第一次研讨会",
+     "heading": "场景4 第一次研讨会",
+     "startPara": 27,
+     "paraCount": 9,
+     "startSent": 167,
+     "sentCount": 59
+    },
+    {
+     "n": 5,
+     "title": "图书馆与文献",
+     "heading": "场景5 图书馆与文献",
+     "startPara": 36,
+     "paraCount": 10,
+     "startSent": 226,
+     "sentCount": 42
+    },
+    {
+     "n": 6,
+     "title": "统计课听不懂",
+     "heading": "场景6 统计课听不懂",
+     "startPara": 46,
+     "paraCount": 15,
+     "startSent": 268,
+     "sentCount": 53
+    },
+    {
+     "n": 7,
+     "title": "语言中心纠音",
+     "heading": "场景7 语言中心纠音",
+     "startPara": 61,
+     "paraCount": 8,
+     "startSent": 321,
+     "sentCount": 49
+    },
+    {
+     "n": 8,
+     "title": "引用风波",
+     "heading": "场景8 引用风波",
+     "startPara": 69,
+     "paraCount": 11,
+     "startSent": 370,
+     "sentCount": 65
+    },
+    {
+     "n": 9,
+     "title": "文化节",
+     "heading": "场景9 文化节",
+     "startPara": 80,
+     "paraCount": 13,
+     "startSent": 435,
+     "sentCount": 78
+    },
+    {
+     "n": 10,
+     "title": "maker space夜访",
+     "heading": "场景10 maker space夜访",
+     "startPara": 93,
+     "paraCount": 7,
+     "startSent": 513,
+     "sentCount": 49
+    },
+    {
+     "n": 11,
+     "title": "答辩与发言",
+     "heading": "场景11 答辩与发言",
+     "startPara": 100,
+     "paraCount": 9,
+     "startSent": 562,
+     "sentCount": 64
+    }
+   ]
+  },
+  {
+   "key": "02",
+   "title": "衣食住行",
+   "summary": "青旅倒计时、看房被拒与假房源、餐馆兼职、算账之夜确认 20 小时兼职 cover 房租吃饭。",
+   "sourceFile": "02-衣食住行.md",
+   "sentenceCount": 441,
+   "targetCount": 460,
+   "wordCount": 460,
+   "scenes": [
+    {
+     "n": 1,
+     "title": "青旅倒计时",
+     "heading": "场景1 青旅倒计时",
+     "startPara": 0,
+     "paraCount": 8,
+     "startSent": 0,
+     "sentCount": 34
+    },
+    {
+     "n": 2,
+     "title": "看房屡拒",
+     "heading": "场景2 看房屡拒",
+     "startPara": 8,
+     "paraCount": 9,
+     "startSent": 34,
+     "sentCount": 44
+    },
+    {
+     "n": 3,
+     "title": "假房源",
+     "heading": "场景3 假房源",
+     "startPara": 17,
+     "paraCount": 9,
+     "startSent": 78,
+     "sentCount": 49
+    },
+    {
+     "n": 4,
+     "title": "二手市场",
+     "heading": "场景4 二手市场",
+     "startPara": 26,
+     "paraCount": 10,
+     "startSent": 127,
+     "sentCount": 43
+    },
+    {
+     "n": 5,
+     "title": "Mrs Patel 的海报",
+     "heading": "场景5 Mrs Patel 的海报",
+     "startPara": 36,
+     "paraCount": 11,
+     "startSent": 170,
+     "sentCount": 51
+    },
+    {
+     "n": 6,
+     "title": "餐馆第一天",
+     "heading": "场景6 餐馆第一天",
+     "startPara": 47,
+     "paraCount": 8,
+     "startSent": 221,
+     "sentCount": 43
+    },
+    {
+     "n": 7,
+     "title": "超市采购",
+     "heading": "场景7 超市采购",
+     "startPara": 55,
+     "paraCount": 7,
+     "startSent": 264,
+     "sentCount": 45
+    },
+    {
+     "n": 8,
+     "title": "修水管",
+     "heading": "场景8 修水管",
+     "startPara": 62,
+     "paraCount": 7,
+     "startSent": 309,
+     "sentCount": 43
+    },
+    {
+     "n": 9,
+     "title": "算账之夜",
+     "heading": "场景9 算账之夜",
+     "startPara": 69,
+     "paraCount": 8,
+     "startSent": 352,
+     "sentCount": 43
+    },
+    {
+     "n": 10,
+     "title": "庆祝晚餐",
+     "heading": "场景10 庆祝晚餐",
+     "startPara": 77,
+     "paraCount": 8,
+     "startSent": 395,
+     "sentCount": 46
+    }
+   ]
+  },
+  {
+   "key": "03",
+   "title": "地球与生命",
+   "summary": "海岸侵蚀田野调查、布设传感器、风暴夜设备受损、实验室补救后向社区汇报。",
+   "sourceFile": "03-地球与生命.md",
+   "sentenceCount": 570,
+   "targetCount": 568,
+   "wordCount": 568,
+   "scenes": [
+    {
+     "n": 1,
+     "title": "课题立项",
+     "heading": "场景1 课题立项",
+     "startPara": 0,
+     "paraCount": 9,
+     "startSent": 0,
+     "sentCount": 52
+    },
+    {
+     "n": 2,
+     "title": "保护区首访",
+     "heading": "场景2 保护区首访",
+     "startPara": 9,
+     "paraCount": 10,
+     "startSent": 52,
+     "sentCount": 50
+    },
+    {
+     "n": 3,
+     "title": "布设传感器",
+     "heading": "场景3 布设传感器",
+     "startPara": 19,
+     "paraCount": 10,
+     "startSent": 102,
+     "sentCount": 52
+    },
+    {
+     "n": 4,
+     "title": "农场交涉",
+     "heading": "场景4 农场交涉",
+     "startPara": 29,
+     "paraCount": 10,
+     "startSent": 154,
+     "sentCount": 61
+    },
+    {
+     "n": 5,
+     "title": "风暴夜",
+     "heading": "场景5 风暴夜",
+     "startPara": 39,
+     "paraCount": 11,
+     "startSent": 215,
+     "sentCount": 62
+    },
+    {
+     "n": 6,
+     "title": "实验室补救",
+     "heading": "场景6 实验室补救",
+     "startPara": 50,
+     "paraCount": 14,
+     "startSent": 277,
+     "sentCount": 69
+    },
+    {
+     "n": 7,
+     "title": "导师讲座",
+     "heading": "场景7 导师讲座",
+     "startPara": 64,
+     "paraCount": 14,
+     "startSent": 346,
+     "sentCount": 67
+    },
+    {
+     "n": 8,
+     "title": "天文台夜访",
+     "heading": "场景8 天文台夜访",
+     "startPara": 78,
+     "paraCount": 12,
+     "startSent": 413,
+     "sentCount": 76
+    },
+    {
+     "n": 9,
+     "title": "社区汇报",
+     "heading": "场景9 社区汇报",
+     "startPara": 90,
+     "paraCount": 13,
+     "startSent": 489,
+     "sentCount": 81
+    }
+   ]
+  },
+  {
+   "key": "04",
+   "title": "历史与发明",
+   "summary": "博物馆移民史展览、老照片考证与归属争议、开幕式、做出第一个传感器原型。",
+   "sourceFile": "04-历史与发明.md",
+   "sentenceCount": 399,
+   "targetCount": 427,
+   "wordCount": 427,
+   "scenes": [
+    {
+     "n": 1,
+     "title": "博物馆入职",
+     "heading": "场景1 博物馆入职",
+     "startPara": 0,
+     "paraCount": 8,
+     "startSent": 0,
+     "sentCount": 36
+    },
+    {
+     "n": 2,
+     "title": "库房与名牌",
+     "heading": "场景2 库房与名牌",
+     "startPara": 8,
+     "paraCount": 9,
+     "startSent": 36,
+     "sentCount": 40
+    },
+    {
+     "n": 3,
+     "title": "老照片",
+     "heading": "场景3 老照片",
+     "startPara": 17,
+     "paraCount": 11,
+     "startSent": 76,
+     "sentCount": 52
+    },
+    {
+     "n": 4,
+     "title": "档案考证",
+     "heading": "场景4 档案考证",
+     "startPara": 28,
+     "paraCount": 10,
+     "startSent": 128,
+     "sentCount": 38
+    },
+    {
+     "n": 5,
+     "title": "旧矿区",
+     "heading": "场景5 旧矿区",
+     "startPara": 38,
+     "paraCount": 10,
+     "startSent": 166,
+     "sentCount": 42
+    },
+    {
+     "n": 6,
+     "title": "战争展区",
+     "heading": "场景6 战争展区",
+     "startPara": 48,
+     "paraCount": 8,
+     "startSent": 208,
+     "sentCount": 47
+    },
+    {
+     "n": 7,
+     "title": "归属争议",
+     "heading": "场景7 归属争议",
+     "startPara": 56,
+     "paraCount": 8,
+     "startSent": 255,
+     "sentCount": 48
+    },
+    {
+     "n": 8,
+     "title": "开幕式",
+     "heading": "场景8 开幕式",
+     "startPara": 64,
+     "paraCount": 10,
+     "startSent": 303,
+     "sentCount": 54
+    },
+    {
+     "n": 9,
+     "title": "第一个原型",
+     "heading": "场景9 第一个原型",
+     "startPara": 74,
+     "paraCount": 9,
+     "startSent": 357,
+     "sentCount": 42
+    }
+   ]
+  },
+  {
+   "key": "05",
+   "title": "身体与时间",
+   "summary": "半程马拉松 flag、失眠就医、奶奶住院、时间崩盘后取舍、马拉松日与毕业典礼。",
+   "sourceFile": "05-身体与时间.md",
+   "sentenceCount": 764,
+   "targetCount": 678,
+   "wordCount": 678,
+   "scenes": [
+    {
+     "n": 1,
+     "title": "立flag：半程马拉松",
+     "heading": "场景1 立flag：半程马拉松",
+     "startPara": 0,
+     "paraCount": 10,
+     "startSent": 0,
+     "sentCount": 69
+    },
+    {
+     "n": 2,
+     "title": "失眠",
+     "heading": "场景2 失眠",
+     "startPara": 10,
+     "paraCount": 10,
+     "startSent": 69,
+     "sentCount": 75
+    },
+    {
+     "n": 3,
+     "title": "校医院",
+     "heading": "场景3 校医院",
+     "startPara": 20,
+     "paraCount": 8,
+     "startSent": 144,
+     "sentCount": 58
+    },
+    {
+     "n": 4,
+     "title": "理疗与身体",
+     "heading": "场景4 理疗与身体",
+     "startPara": 28,
+     "paraCount": 10,
+     "startSent": 202,
+     "sentCount": 74
+    },
+    {
+     "n": 5,
+     "title": "奶奶住院",
+     "heading": "场景5 奶奶住院",
+     "startPara": 38,
+     "paraCount": 16,
+     "startSent": 276,
+     "sentCount": 124
+    },
+    {
+     "n": 6,
+     "title": "时间崩盘",
+     "heading": "场景6 时间崩盘",
+     "startPara": 54,
+     "paraCount": 11,
+     "startSent": 400,
+     "sentCount": 81
+    },
+    {
+     "n": 7,
+     "title": "牙科与眼科路过",
+     "heading": "场景7 牙科与眼科路过",
+     "startPara": 65,
+     "paraCount": 10,
+     "startSent": 481,
+     "sentCount": 68
+    },
+    {
+     "n": 8,
+     "title": "马拉松日",
+     "heading": "场景8 马拉松日",
+     "startPara": 75,
+     "paraCount": 13,
+     "startSent": 549,
+     "sentCount": 72
+    },
+    {
+     "n": 9,
+     "title": "奶奶康复",
+     "heading": "场景9 奶奶康复",
+     "startPara": 88,
+     "paraCount": 12,
+     "startSent": 621,
+     "sentCount": 66
+    },
+    {
+     "n": 10,
+     "title": "毕业典礼",
+     "heading": "场景10 毕业典礼",
+     "startPara": 100,
+     "paraCount": 15,
+     "startSent": 687,
+     "sentCount": 77
+    }
+   ]
+  },
+  {
+   "key": "06",
+   "title": "社会与规则",
+   "summary": "公交罚单、兼职合同与卫生投诉、噪音调解、选举季、自媒体小试并拒绝付费推广、帮新人读合同。",
+   "sourceFile": "06-社会与规则.md",
+   "sentenceCount": 509,
+   "targetCount": 522,
+   "wordCount": 522,
+   "scenes": [
+    {
+     "n": 1,
+     "title": "公交罚单",
+     "heading": "场景1 公交罚单",
+     "startPara": 0,
+     "paraCount": 8,
+     "startSent": 0,
+     "sentCount": 40
+    },
+    {
+     "n": 2,
+     "title": "银行与税务",
+     "heading": "场景2 银行与税务",
+     "startPara": 8,
+     "paraCount": 13,
+     "startSent": 40,
+     "sentCount": 56
+    },
+    {
+     "n": 3,
+     "title": "兼职合同",
+     "heading": "场景3 兼职合同",
+     "startPara": 21,
+     "paraCount": 11,
+     "startSent": 96,
+     "sentCount": 51
+    },
+    {
+     "n": 4,
+     "title": "卫生投诉",
+     "heading": "场景4 卫生投诉",
+     "startPara": 32,
+     "paraCount": 13,
+     "startSent": 147,
+     "sentCount": 54
+    },
+    {
+     "n": 5,
+     "title": "噪音投诉",
+     "heading": "场景5 噪音投诉",
+     "startPara": 45,
+     "paraCount": 16,
+     "startSent": 201,
+     "sentCount": 65
+    },
+    {
+     "n": 6,
+     "title": "读规则之夜",
+     "heading": "场景6 读规则之夜",
+     "startPara": 61,
+     "paraCount": 7,
+     "startSent": 266,
+     "sentCount": 43
+    },
+    {
+     "n": 7,
+     "title": "调解会",
+     "heading": "场景7 调解会",
+     "startPara": 68,
+     "paraCount": 8,
+     "startSent": 309,
+     "sentCount": 45
+    },
+    {
+     "n": 8,
+     "title": "选举季",
+     "heading": "场景8 选举季",
+     "startPara": 76,
+     "paraCount": 8,
+     "startSent": 354,
+     "sentCount": 49
+    },
+    {
+     "n": 9,
+     "title": "自媒体小试",
+     "heading": "场景9 自媒体小试",
+     "startPara": 84,
+     "paraCount": 12,
+     "startSent": 403,
+     "sentCount": 51
+    },
+    {
+     "n": 10,
+     "title": "帮新人读合同",
+     "heading": "场景10 帮新人读合同",
+     "startPara": 96,
+     "paraCount": 11,
+     "startSent": 454,
+     "sentCount": 55
+    }
+   ]
+  }
+ ]
+}

@@ -15,7 +15,7 @@
  *   或其它模块。缓存名带版本；activate 清掉旧版本缓存。
  */
 
-const CACHE_NAME = 'ielts-app3-runtime-v1';
+const CACHE_NAME = 'ielts-app3-runtime-v2';
 
 /* M6：离线兜底页。network-first + 缓存兜底能覆盖「访问过一次后断网」，但若导航请求既没网、
    缓存又没命中（清了缓存 / 新部署还没进缓存），respondWith 只能 reject → 浏览器白屏。

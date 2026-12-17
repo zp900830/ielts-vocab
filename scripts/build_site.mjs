@@ -26,11 +26,14 @@ const FILES = [
   'index.html',
   'app.js',
   'js/plan-engine.js',
+  'js/story-migrate.js',
   'data/sections.json',
   'data/vocab.json',
   'data/chapters.json',
   'data/collocations.json',
   'data/word-tiers.json',
+  'data/story-guide.json',
+  'data/story-legacy.json',
   // 3.0 PWA：真实 service worker 文件（scope /，/admin/ 与数据 JSON 放行）。缺它则 SW 注册 404、离线兜底失效。
   'sw.js',
   // 3.0 PWA iOS 图标（2026-09-25）：iOS 只认 apple-touch-icon，manifest 的 data-URI 图标它不收。
@@ -97,6 +100,7 @@ function stampIndexAssets() {
   const assets = [
     { attr: 'src', ref: 'app.js', file: 'app.js' },
     { attr: 'src', ref: '/js/plan-engine.js', file: 'js/plan-engine.js' },
+    { attr: 'src', ref: '/js/story-migrate.js', file: 'js/story-migrate.js' },
     { attr: 'href', ref: 'vendor/remixicon/remixicon.css', file: 'vendor/remixicon/remixicon.css' },
   ];
   for (const a of assets) {

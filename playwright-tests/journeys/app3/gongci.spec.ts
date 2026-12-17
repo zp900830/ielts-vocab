@@ -97,10 +97,16 @@ type SeedExtra = {
 };
 
 async function fresh(page: import('@playwright/test').Page, opts: StubOpts = {}) {
+  const waitReady = () => page.waitForFunction(
+    () => (window as unknown as { __APP_READY?: boolean }).__APP_READY === true,
+    undefined, { timeout: 20000 },
+  );
   await stubData(page, opts);
   await page.goto(`${rootUrl}/index.html`);
+  await waitReady();
   await page.evaluate(() => localStorage.clear());
   await page.reload();
+  await waitReady();
 }
 
 async function seed(page: import('@playwright/test').Page, o: { todaySents?: number[]; extra?: SeedExtra[] }) {
@@ -141,6 +147,11 @@ async function seed(page: import('@playwright/test').Page, o: { todaySents?: num
 async function openGongci(page: import('@playwright/test').Page) {
   await page.goto(`${rootUrl}/index.html#/gongci`);
   await page.reload();
+  // 新六篇多拉 story-guide/story-legacy 两份数据，等引擎真的 loadRoot 落盘后再断言，
+  // 否则 reload 刚结束就 evaluate 会读到 ROOT2 尚为 null 的空事件表。
+  await page.waitForFunction(() => {
+    try { return (window as unknown as { __APP_READY?: boolean }).__APP_READY === true && typeof TASK === 'object' && !!TASK.state() && TASK.state().v === 2; } catch (e) { return false; }
+  }, undefined, { timeout: 20000 });
 }
 
 function firstSense(m: string) {

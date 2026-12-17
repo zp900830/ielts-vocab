@@ -326,7 +326,7 @@
       seen[k] = 1; out.push(k);
     };
     const chapters = (typeof CHAPTERS !== 'undefined' && Array.isArray(CHAPTERS)) ? CHAPTERS : [];
-    const order = ['校园与文化', '历史与发明', '社会与规则', '身体与时间', '地球与生命', '衣食住行'];
+    const order = ['校园与文化', '衣食住行', '地球与生命', '历史与发明', '身体与时间', '社会与规则'];
     if (chapters.length) {
       const byTitle = {};
       chapters.forEach((c) => { if (c) byTitle[String(c.title || c.name || '')] = c; });
@@ -355,6 +355,10 @@
   function gcTierBadge(w) {
     const t = gcTierOf(w);
     return `<span class="gc-tier gc-tier-${t}" data-gc-tier="${t}" title="词汇价值档位：${gcTierLabel(t)}">${gcTierLabel(t)}</span>`;
+  }
+  /* 低价值层开关：默认关（默认不学低价值词）；开启后低价值词按普通词进今日/复习队列。 */
+  function gcIncludeLowEnabled() {
+    try { return localStorage.getItem('ielts.gc.includeLow') === '1'; } catch (e) { return false; }
   }
   /* 拼写练习开关：默认关；只有开启时且仅对「产出词」出现打字题。 */
   function gcSpellingEnabled() {
@@ -441,7 +445,7 @@
       if (!SP || typeof SP.gongciToday !== 'function') return null;
       const st = (typeof TASK !== 'undefined' && TASK.state) ? (TASK.state() || SP.emptyState()) : SP.emptyState();
       return SP.gongciToday(st, { now: Date.now(), boundaryHour: GC_DAY_BOUNDARY,
-        wordsOf: gcWordsOfSent, allWords: gcWords(), tierOf: gcTierOf });
+        wordsOf: gcWordsOfSent, allWords: gcWords(), tierOf: gcTierOf, includeLow: gcIncludeLowEnabled() });
     } catch (e) { return null; }
   }
   function gcIsDone(t) {
@@ -545,7 +549,7 @@
       </div>
       <ol>
         <li>先刷句，再来攻今天读过的词；默认只考「认义」，不需要打字拼写。</li>
-        <li>低价值词默认跳过、不占复习名额；拼写练习可在右上角单独打开（只对产出词、可跳过、拼错不罚）。</li>
+        <li>低价值词默认跳过、不占复习名额，可在右上角「低价值词」单独打开；拼写练习默认关（只对产出词、可跳过、拼错不罚）。</li>
         <li>任何一张卡卡住都可以点「跳过」或「不学这个词」；答对隔 1 / 2 / 4 / 7 / 15 / 30 天复习。</li>
       </ol>
     </section>`;
@@ -640,6 +644,7 @@
     const screenTxt = `测一测 ${today.screenTestedCount}/${today.screenDen}` + (today.skippedCount > 0 ? ` · 跳过 ${today.skippedCount}` : '')
       + ((today.lowValueCount || 0) > 0 ? ` · 低价值 ${today.lowValueCount}` : '');
     const spellOn = gcSpellingEnabled();
+    const lowOn = gcIncludeLowEnabled();
     const pauseEditor = _gc.pauseOpen && !today.paused ? `<div class="gc-pause-editor" data-gc-pause-editor>
         <span>暂停天数</span>
         <button type="button" class="gc-tbtn" data-gc-pause-delta="-1" aria-label="减少暂停天数">−</button>
@@ -661,6 +666,7 @@
       <span data-gc-stat="today">今日读完 ${today.sentencesDone} 句 · 全量 ${today.totalWords} 词${today.excludedCount ? ` · 已排除 ${today.excludedCount}` : ''}</span>
       <span class="gc-subline-act">
         <button type="button" class="gc-linkbtn gc-spell-toggle${spellOn ? ' on' : ''}" data-gc-spelling-toggle aria-pressed="${spellOn}" title="默认关：只考认义；开启后仅产出词出现拼写题，可跳过，拼错不罚">拼写练习 ${spellOn ? '开' : '关'}</button>
+        <button type="button" class="gc-linkbtn gc-low-toggle${lowOn ? ' on' : ''}" data-gc-include-low-toggle aria-pressed="${lowOn}" title="默认关：低价值词（过时实物/罕见术语等）不进复习与学一学；开启后纳入日常队列，不影响已学进度">低价值词 ${lowOn ? '开' : '关'}</button>
         <button type="button" class="gc-linkbtn" data-gc-excluded-toggle aria-expanded="${_gc.excludedOpen}">已排除 ${excludedCount}</button>
         ${today.paused ? '' : '<button type="button" class="gc-linkbtn" data-gc-pause-open><i class="ri-pause-circle-line" aria-hidden="true"></i> 暂停</button>'}
       </span>
@@ -1101,7 +1107,7 @@
     try {
       const st = (typeof TASK !== 'undefined' && TASK.state) ? TASK.state() : null;
       if (st && window.ShadowPlan && window.ShadowPlan.gongciWeekly) {
-        weeklyList = window.ShadowPlan.gongciWeekly(st, { now: Date.now(), boundaryHour: GC_DAY_BOUNDARY, tierOf: gcTierOf });
+        weeklyList = window.ShadowPlan.gongciWeekly(st, { now: Date.now(), boundaryHour: GC_DAY_BOUNDARY, tierOf: gcTierOf, includeLow: gcIncludeLowEnabled() });
       }
     } catch (e) {}
     if (_gc.weeklyResult) {
@@ -1740,7 +1746,7 @@
   function gcStartWeekly() {
     try {
       const st = (typeof TASK !== 'undefined' && TASK.state) ? TASK.state() : null;
-      const list = st ? window.ShadowPlan.gongciWeekly(st, { now: Date.now(), boundaryHour: GC_DAY_BOUNDARY, tierOf: gcTierOf }) : [];
+      const list = st ? window.ShadowPlan.gongciWeekly(st, { now: Date.now(), boundaryHour: GC_DAY_BOUNDARY, tierOf: gcTierOf, includeLow: gcIncludeLowEnabled() }) : [];
       if (!list.length) {
         if (typeof showAbToast === 'function') showAbToast('本周暂无需要复测的词');
         return;
@@ -1777,7 +1783,7 @@
     const st = (typeof TASK !== 'undefined' && TASK.state) ? (TASK.state() || window.ShadowPlan.emptyState()) : window.ShadowPlan.emptyState();
     const gc = (st && st.gongci) || {};
     const words = Object.keys(gc).filter((w) => gc[w] && gc[w].screened && !gc[w].known &&
-      !gc[w].excluded && !window.ShadowPlan.gongciIsLowSkipped(st, w, gcTierOf));
+      !gc[w].excluded && !window.ShadowPlan.gongciIsLowSkipped(st, w, gcTierOf, gcIncludeLowEnabled()));
     words.sort((a, b) => (gc[a].screenedAt || 0) - (gc[b].screenedAt || 0) || (a < b ? -1 : a > b ? 1 : 0));
     return words.map((w) => {
       const info = gcInfo(w);
@@ -1820,6 +1826,12 @@
     const spellToggle = view.querySelector('[data-gc-spelling-toggle]');
     if (spellToggle) spellToggle.addEventListener('click', () => {
       try { localStorage.setItem('ielts.gc.spelling', gcSpellingEnabled() ? '0' : '1'); } catch (e) {}
+      _gc.feedback = null; _gc.input = ''; _gc.closeHint = false; _gc.emptyHint = false;
+      gcRerender();
+    });
+    const lowToggle = view.querySelector('[data-gc-include-low-toggle]');
+    if (lowToggle) lowToggle.addEventListener('click', () => {
+      try { localStorage.setItem('ielts.gc.includeLow', gcIncludeLowEnabled() ? '0' : '1'); } catch (e) {}
       _gc.feedback = null; _gc.input = ''; _gc.closeHint = false; _gc.emptyHint = false;
       gcRerender();
     });
@@ -3499,214 +3511,127 @@
   updateMeCard();
   setTimeout(updateMeCard, 1500);   // CLOUD.boot 异步恢复登录态：稍后把卡上昵称补一次
 
-  /* ---- 3.0 故事脉络二级页（2026-10-10 用户加；入口在「我的」里，路由 #/story）----
-     把《docs/2026-10-09-六篇故事主线梳理.md》做成看得见的页面：六站路线图（逐篇场景链）
-     + 情感曲线 + 人物矩阵 + 跨篇接力。目的只有一个 —— 用故事场景记单词：读某篇前先扫
-     一遍它的场景链，读完回来看承接点，把词挂在画面上。
-     ① 内容与梳理文档逐条对应（开篇/收篇引文逐字取自 data/sections.json）；标题/句数/卷数按数据
-        口径（六篇 1833 句冻结）；每卷的「段号范围 + 句数」= sections.json 里按 subheads 非空处
-        切出的真实边界（story.spec.ts 有一条对账锁，改数据必须连这里一起改）；② 纯静态渲染，不依赖
-        dataReady / 登录 —— 冷启动直链 #/story 也能直接看；③ 颜色全走 token，深色自动跟随；
-     ④ 样式在 index.html 的「3.0 故事脉络二级页」一段：类名前缀 **sy-**（story）——注意 st-
-        已被学习数据页整族占用（.st-block/.st-num/.st-art…），加类名前先看一眼那段注释。 */
-  const STORY_STOPS = [
-    {
-      name: '地球与生命', en: 'Earth & Life', icon: 'ri-earth-line',
-      n: 339, vols: 4, tone: '好奇与惊叹', arc: '① 认识世界 → ② 照料生命',
-      time: '一学年：夏 → 冬，又一个周六', cast: '利奥 · 小波 · 小梅 · 山姆 · 林老师',
-      path: [
-        ['卷一 · 远行', 'P0–11', 65, ['课堂圈层', '山地冰川', '沼泽三角洲', '横渡大西洋', '峭壁窄桥']],
-        ['卷二 · 归来', 'P12–27', 97, ['气象站暴雨', '湿地取样', '查出污染', '护林节水', '村民投票']],
-        ['卷三 · 星空菜园', 'P28–44', 98, ['望远镜观星', '土壤与光合', '遗传变异', '收获分享', '蜜蜂授粉']],
-        ['卷四 · 动物救助站', 'P45–57', 79, ['救助站义工', '繁殖与照料', '检查爪喙鳍羽', '夜行冬眠', '老牧羊人道谢']],
-      ],
-      hook: '埋题：卷二查出的河水污染，跨三篇到篇4 才被净水装置作答',
-    },
-    {
-      name: '校园与文化', en: 'Campus & Culture', icon: 'ri-graduation-cap-line',
-      n: 312, vols: 2, tone: '热情与充实', arc: '③ 走进集体',
-      time: '一学期 + 文化娱乐周（周一→周日）', cast: '小宇 · 林 · 梅 · 安娜 · 山姆',
-      path: [
-        ['上篇 · 新生学期', 'P0–26', 164, ['入学立目标', '图书馆夜读', '期末周结伴', '自律计划', '春风转机']],
-        ['下篇 · 文化娱乐周', 'P27–51', 148, ['周一文明课', '周二博物馆', '周三语言角', '周四协商', '周五媒体', '周六马戏音乐会', '周日赛场']],
-      ],
-      hook: '从篇0 的野外课堂走进制度化的校园；「自律」从小宇自己定下的计划开始',
-    },
-    {
-      name: '衣食住行', en: 'Daily Life', icon: 'ri-home-heart-line',
-      n: 232, vols: 2, tone: '安稳与暖意', arc: '④ 安顿家园',
-      time: '数周 → 数月', cast: '「我」 · 奶奶 · 王叔',
-      path: [
-        ['上篇 · 旧物改造店', 'P0–17', 106, ['洗木板', '补床垫', '换保险丝', '修椅缝裙边', '黄昏共茶']],
-        ['下篇 · 老屋餐厅', 'P18–39', 126, ['奶奶拍板', '清棚屋', '请工匠', '秘方开饭馆', '备宴烤派', '黎明吊灯']],
-      ],
-      hook: '前传：这里拍板开饭馆的奶奶，就是篇5 需要全家照顾的奶奶',
-    },
-    {
-      name: '社会与规则', en: 'Society & Rules', icon: 'ri-train-line',
-      n: 394, vols: 2, tone: '压力与冲突', arc: '⑤ 规则与和解',
-      time: '一趟跨国旅程 + 一段店铺经营', cast: '「我」与父亲；老林 · 梅姨',
-      path: [
-        ['上篇 · 跨国列车', 'P0–43', 261, ['拂晓海图', '跨国列车', '老水手渡船', '议会与投票', '独立与王冠', '各国旅人']],
-        ['下篇 · 街角小店', 'P44–65', 133, ['老林开店', '账本吃紧', '冬货延误', '谣言与冲突', '梅姨调解', '认错和好']],
-      ],
-      hook: '大规则（国家 · 法律）与小规则（契约 · 账本）—— 同一枚硬币的两面',
-    },
-    {
-      name: '历史与发明', en: 'History & Inventions', icon: 'ri-lightbulb-line',
-      n: 215, vols: 2, tone: '沉重转昂扬', arc: '⑥ 记忆与创造',
-      time: '一个周日 + 一段赛程', cast: '爷爷 · 小波 · 林 · 梅 · 兰 · 林老师',
-      path: [
-        ['上篇 · 纪念馆', 'P0–17', 107, ['爷爷讲战争', '坦克与围城', '反抗与停战', '宿敌化友', '白鸽与碑石']],
-        ['下篇 · 发明比赛', 'P18–35', 108, ['用水课题', '量规传感器', '灰水净化', '老陈教操作', '小波拄拐提水嘴', '全街鼓掌']],
-      ],
-      hook: '全书最强承接：篇0 埋下的河水污染，在这里被净水装置正面回答',
-    },
-    {
-      name: '身体与时间', en: 'Body & Time', icon: 'ri-heart-pulse-line',
-      n: 341, vols: 2, tone: '平静与感恩', arc: '⑦ 回到自身',
-      time: '利奥的一天 + 奶奶的一年', cast: '利奥 · 奶奶 · 林 · 梅 · 安娜 · 本',
-      path: [
-        ['上篇 · 备考的一天', 'P0–19', 120, ['清晨闹钟', '等车回望星空', '课堂与球场', '夜读互助', '含笑入梦']],
-        ['下篇 · 奶奶的健康年', 'P20–55', 221, ['陪奶奶就诊', '查体验血', '慢病筛查', '调养恢复', '林重新学会走路', '老护士含笑']],
-      ],
-      hook: '闭环：篇0 抬头看星星的利奥在这里低头赶路；看星星的人，换成了下一代',
-    },
-  ];
-  /* 人物跨篇矩阵（梳理文档 §3.1，出场=1）。三条硬事实都是 2026-10-10 回原文逐句核过的：
-     ① 「林」「梅」都是**同名族**、不是一个角色 —— 见 renderStory 里 .sy-cast-note 那句；
-     ② Sam 在篇0 是送货司机（[0.18.2] 长途乡村送货 / [0.19.0] 拒运有毒货物），篇1 起是同学
-        （[1.13.5] 深夜在白板画学习图表…），中文译名随之分作「萨姆/山姆」；两篇是否同一角色
-        文本没坐实（审阅报告 X-2 仍列待确认），这里照「同名并存」记，不替它定案；
-     ③ 篇4 下篇 / 篇5 的「林（奶奶的孙辈）」是终章主角，单独一行 —— 别跟篇0/4 的林老师合并。 */
-  const STORY_CAST = [
-    ['利奥', [1, 0, 0, 0, 0, 1], '野外少年 → 备考青年，全书第一主角'],
-    ['小波', [1, 0, 0, 0, 1, 0], '捡石测磁的孩子 → 登山摔伤后拄双拐提案'],
-    ['林老师', [1, 0, 0, 0, 1, 0], '带队的科学老师：篇0 讲安全 → 篇4 夸孩子手稳'],
-    ['林（孙辈）', [0, 0, 0, 0, 1, 1], '篇4 参赛少年 → 篇5 卧床后重新学走路的奶奶的孙子（梅的哥哥）'],
-    ['爷爷', [1, 0, 1, 0, 1, 1], '家族记忆的承载者：纪念馆讲述者、奶奶的「顶梁柱」'],
-    ['奶奶', [0, 1, 1, 0, 0, 1], '拍板开饭馆 → 被全家照顾的「健康年」'],
-    ['梅（四组同名）', [1, 1, 0, 1, 1, 1], '小梅(篇0) · 同学梅(篇1) · 梅姨(篇3，成年) · 妹妹梅(篇4/5)'],
-    ['安娜', [1, 1, 0, 0, 1, 1], '同学 → 老师，完成一次代际转身'],
-    ['王叔', [1, 0, 1, 0, 0, 0], '邻里工匠：旧吉普等清洁汽油 → 钢工具修老屋'],
-    ['山姆 Sam', [1, 1, 0, 0, 0, 0], '篇0 送货司机（译「萨姆」）· 篇1 同学（译「山姆」）'],
-    ['陈', [0, 0, 0, 0, 1, 1], '老陈教操作 → 陈叔叔送米送书'],
-  ];
-  /* 跨篇接力（梳理文档 §四）：前篇埋的人或题，后篇接着写 —— 五条都能回原文查到。
-     标签刻意用「前篇 / 后篇」而不是「埋题 / 作答」：第 5 条接的是**人**（安娜），不是命题。
-     方向必须是从小篇号到大篇号：篇4 的东西不可能「作答」给更早的篇3（初版那条就是这么错的）。 */
-  const STORY_RELAY = [
-    ['篇0', '河水污染 · 村民大会投票先节水', '篇4', '净水装置通过试验 · 全街鼓掌'],
-    ['篇3', '老水手吃热面包讲汽船往事', '篇4', '老海员领衔用水课题'],
-    ['篇0', '星空与望远镜', '篇5', '林对星星生出好奇'],
-    ['篇0', '林老师在课堂讲大气与氧气', '篇5', '收尾：林稳健向前 · 老护士含笑'],
-    ['篇1', '安娜帮同学背词、讲句法规则', '篇5', '安娜成了康复少年的老师'],
-  ];
-  /* 场景链：站与站之间用 → 相连；每段不断行（nowrap），换行交给箭头间隙。 */
-  function storyChain(stops) {
-    return stops.map((s, i) => `${i ? '<i class="arv" aria-hidden="true">→</i>' : ''}<span>${esc(s)}</span>`).join('');
+  /* ---- 3.0 故事脉络二级页（2026-12-17 起改为新版六篇 · 数据驱动）----
+     数据来源唯一：data/story-guide.json（由 scripts/import_story.py 从 story-src/ 同源生成，
+     scripts/validate_story.py 对账；人物/三副线/六篇梗概/场景标题/句数都从这份读，不再写死在页面里）。
+     冷启动直链 #/story 不依赖登录；数据文件拉取失败时显示错误并给返回首页。 */
+  const STORY_META = {
+    '校园与文化': { en: 'Campus & Culture', icon: 'ri-graduation-cap-line' },
+    '衣食住行': { en: 'Daily Life', icon: 'ri-home-heart-line' },
+    '地球与生命': { en: 'Earth & Life', icon: 'ri-earth-line' },
+    '历史与发明': { en: 'History & Inventions', icon: 'ri-lightbulb-line' },
+    '身体与时间': { en: 'Body & Time', icon: 'ri-heart-pulse-line' },
+    '社会与规则': { en: 'Society & Rules', icon: 'ri-train-line' },
+  };
+  let _storyGuideWait = null;
+  function storyGuide() {
+    try {
+      if (window.STORY_GUIDE && Array.isArray(window.STORY_GUIDE.chapters)) return window.STORY_GUIDE;
+      if (typeof STORY_GUIDE !== 'undefined' && STORY_GUIDE && Array.isArray(STORY_GUIDE.chapters)) return STORY_GUIDE;
+    } catch (e) {}
+    return null;
   }
-  function storyStopHtml(st, i) {
-    const vols = st.path.map(([nm, rg, sn, stops]) => `<div class="sy-vol">
-        <span class="sy-volname">${esc(nm)}<em>${esc(rg)} · ${sn} 句</em></span>
-        <span class="sy-chain">${storyChain(stops)}</span></div>`).join('');
+  function storyEsc(v) {
+    return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function storyLoadGuide(cb) {
+    if (storyGuide()) { cb(); return; }
+    if (!_storyGuideWait) {
+      const ver = (typeof SHADOW_DATA_VER !== 'undefined' && SHADOW_DATA_VER) ? ('?v=' + SHADOW_DATA_VER) : '';
+      _storyGuideWait = fetch('/data/story-guide.json' + ver)
+        .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then((g) => { window.STORY_GUIDE = g; return g; })
+        .catch(() => { _storyGuideWait = null; return null; });
+    }
+    _storyGuideWait.then((g) => { if (g) cb(); else cb(true); });
+  }
+  function storyChapterHtml(ch, i) {
+    const meta = STORY_META[ch.title] || { en: '', icon: 'ri-book-open-line' };
+    const scenes = Array.isArray(ch.scenes) ? ch.scenes : [];
+    const sceneRows = scenes.map((sc) => {
+      const heading = sc.heading || ((sc.n ? '场景' + sc.n + ' ' : '') + (sc.title || ''));
+      const cnt = Number.isFinite(Number(sc.sentCount)) ? `<em>${Number(sc.sentCount)} 句</em>` : '';
+      return `<div class="sy-vol"><span class="sy-volname">${storyEsc(heading)}${cnt}</span></div>`;
+    }).join('');
     return `<div class="sy-stop" data-a="${i}">
-      <div class="sy-node" aria-hidden="true">${i}</div>
+      <div class="sy-node" aria-hidden="true">${i + 1}</div>
       <div class="sy-card">
-        <div class="sy-top"><i class="${st.icon} sy-ico" aria-hidden="true"></i>
-          <b class="sy-name">${esc(st.name)}</b><span class="sy-en">${esc(st.en)}</span>
-          <span class="sy-tone">${esc(st.tone)}</span></div>
-        <div class="sy-meta"><span>${st.n} 句 · ${st.vols} 卷</span><span>${esc(st.time)}</span><span>${esc(st.cast)}</span></div>
-        <div class="sy-arc">${esc(st.arc)}</div>
-        <div class="sy-vols">${vols}</div>
-        <div class="sy-hook"><i class="ri-links-line" aria-hidden="true"></i>${esc(st.hook)}</div>
-        <button class="sy-read" type="button" data-a="${i}" aria-label="去读《${esc(st.name)}》">去读这一篇</button>
+        <div class="sy-top"><i class="${meta.icon} sy-ico" aria-hidden="true"></i>
+          <b class="sy-name">${storyEsc(ch.title)}</b><span class="sy-en">${storyEsc(meta.en)}</span>
+          <span class="sy-tone">${scenes.length} 场景</span></div>
+        <div class="sy-meta"><span>${Number(ch.sentenceCount) || 0} 句</span><span>${Number(ch.targetCount) || 0} 标注</span><span>${Number(ch.wordCount) || 0} 词</span></div>
+        <div class="sy-arc">${storyEsc(ch.summary || '')}</div>
+        <div class="sy-vols">${sceneRows}</div>
+        <button class="sy-read" type="button" data-a="${i}" aria-label="去读《${storyEsc(ch.title)}》">去读这一篇</button>
       </div>
     </div>`;
   }
-  /* 情感曲线（梳理文档 §六·维度三）：好奇 → 热情 → 安稳 → 冲突 → 昂扬 → 平静。
-     y 越小越昂扬、x 六等分；viewBox 344×116，宽度 100% 自适应。 */
-  function storyTrendSvg() {
-    const P = [[32, 34, '好奇'], [88, 40, '热情'], [144, 54, '安稳'], [200, 82, '冲突'], [256, 30, '昂扬'], [312, 60, '平静']];
-    const dots = P.map(([x, y]) => `<circle class="tc-dot" cx="${x}" cy="${y}" r="3.5"/>`).join('');
-    const tones = P.map(([x, y, t]) => `<text class="tc-tone" x="${x}" y="${y - 10}" text-anchor="middle">${t}</text>`).join('');
-    const xs = P.map(([x], i) => `<text class="tc-x" x="${x}" y="107" text-anchor="middle">篇${i}</text>`).join('');
-    return `<svg viewBox="0 0 344 116" role="img" aria-label="六篇情感基调曲线：好奇、热情、安稳、冲突、昂扬、平静">
-      <line class="tc-base" x1="20" y1="92" x2="324" y2="92"/>
-      <path class="tc-area" d="M ${P[0][0]} 92 L ${P.map(([x, y]) => `${x} ${y}`).join(' L ')} L ${P[5][0]} 92 Z"/>
-      <polyline class="tc-line" points="${P.map(([x, y]) => `${x},${y}`).join(' ')}"/>
-      ${dots}${tones}${xs}
-    </svg>`;
+  function storyPeopleHtml(guide) {
+    const list = Array.isArray(guide.characters) ? guide.characters : [];
+    return list.map((c) => `<div class="sy-person">
+      <div class="sy-person-head"><b class="sy-person-name">${storyEsc(c.name)}</b><span class="sy-person-role">${storyEsc(c.role || '')}</span></div>
+      <p class="sy-person-desc">${storyEsc(c.desc || '')}</p>
+    </div>`).join('');
   }
-  function storyCastHtml() {
-    const head = `<div class="sy-cast-row sy-cast-head" role="row"><span class="sy-cast-name" role="columnheader">人物</span>` +
-      [0, 1, 2, 3, 4, 5].map(a => `<span class="sy-cast-cell" role="columnheader">篇${a}</span>`).join('') + `</div>`;
-    const rows = STORY_CAST.map(([name, cells, ttl]) => `<div class="sy-cast-row" role="row" title="${esc(name)}：${esc(ttl)}">
-      <span class="sy-cast-name" role="rowheader">${esc(name)}</span>` +
-      cells.map((v, a) => `<span class="sy-cast-cell" role="cell" aria-label="篇${a}${v ? ' 出场' : ' 未出场'}">` +
-        (v ? '<i aria-hidden="true"></i>' : '<em aria-hidden="true">·</em>') + `</span>`).join('') +
-      `</div>`).join('');
-    return head + rows;
-  }
-  function storyRelayHtml() {
-    return STORY_RELAY.map(([fa, ft, ta, tt]) => `<div class="sy-relay-row">
-      <div class="sy-relay-chip"><em>前篇 · ${fa}</em>${esc(ft)}</div>
-      <i class="ri-arrow-right-line sy-relay-arrow" aria-hidden="true"></i>
-      <div class="sy-relay-chip to"><em>后篇 · ${ta}</em>${esc(tt)}</div>
+  function storySubplotsHtml(guide) {
+    const list = Array.isArray(guide.subplots) ? guide.subplots : [];
+    return list.map((sp, i) => `<div class="sy-subplot">
+      <div class="sy-subplot-head"><span class="sy-subplot-no" aria-hidden="true">${i + 1}</span><b>${storyEsc(sp.name)}</b></div>
+      <p>${storyEsc(sp.desc || '')}</p>
     </div>`).join('');
   }
   function renderStory(view) {
+    const guide = storyGuide();
+    if (!guide) {
+      view.innerHTML = `<div class="story-page">
+        <button class="sy-back" type="button"><i class="ri-arrow-left-s-line" aria-hidden="true"></i>返回首页</button>
+        <h1 class="pg-title">故事脉络</h1>
+        <p class="sy-sub">正在加载六篇故事脉络…</p>
+      </div>`;
+      storyLoadGuide((failed) => {
+        if (failed) {
+          const pg = view.querySelector('.story-page');
+          if (pg) pg.querySelector('.sy-sub').textContent = '故事脉络数据加载失败，请检查网络后刷新重试。';
+          return;
+        }
+        if (location.hash === '#/story') renderStory(view);
+      });
+      return;
+    }
+    const chapters = guide.chapters || [];
+    const totalSent = chapters.reduce((a, c) => a + (Number(c.sentenceCount) || 0), 0);
+    const totalTarget = chapters.reduce((a, c) => a + (Number(c.targetCount) || 0), 0);
+    let uniqueWords = 0;
+    try { uniqueWords = (typeof VOCAB !== 'undefined' && VOCAB) ? Object.keys(VOCAB).length : 3245; } catch (e) { uniqueWords = 3245; }
+    if (!uniqueWords) uniqueWords = 3245;
     view.innerHTML = `<div class="story-page">
       <button class="sy-back" type="button"><i class="ri-arrow-left-s-line" aria-hidden="true"></i>返回首页</button>
       <h1 class="pg-title">故事脉络</h1>
-      <p class="sy-sub">六篇其实是一个故事：同一个小镇、同一批人、跨越三代人的六段时光。先看场景，再读正文 —— 单词会挂在画面上。</p>
-      <section class="sy-block" data-block="loop">
-        <div class="sy-loop">
-          <svg class="sy-loop-svg" viewBox="0 0 350 108" role="img" aria-label="首尾闭环：篇0 从「学会呼吸」开始，篇5 以「重新学会走路」结束">
-            <defs><marker id="syArrowHead" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 1.5 L 10 5 L 0 8.5 Z"/></marker></defs>
-            <path class="sy-loop-line" d="M 40 64 C 99.26 14, 240.74 14, 294.96 59.74" marker-end="url(#syArrowHead)"/>
-            <circle class="sy-loop-dot" cx="40" cy="64" r="5"/>
-            <circle class="sy-loop-dot" cx="300" cy="64" r="5"/>
-            <text class="sy-loop-t1" x="40" y="86" text-anchor="middle">学会呼吸</text>
-            <text class="sy-loop-t2" x="40" y="99" text-anchor="middle">篇0 第 1 句</text>
-            <text class="sy-loop-t1" x="300" y="86" text-anchor="middle">重新学会走路</text>
-            <text class="sy-loop-t2" x="300" y="99" text-anchor="middle">篇5 末句</text>
-            <text class="sy-loop-mid" x="170" y="52" text-anchor="middle">六篇 · 一个故事 · 1833 句</text>
-          </svg>
-          <div class="sy-loop-quotes">
-            <p><span class="sy-q">开篇</span>林老师用一幅简单的图开讲：「大气是一层薄薄的空气，裹住供我们呼吸的氧气。」</p>
-            <p><span class="sy-q">收篇</span>说也凑巧，林在那里遇见一位老护士：「她看着他稳健向前的脚步，笑了。」</p>
-          </div>
-        </div>
+      <p class="sy-sub">${storyEsc(guide.lead || '')}</p>
+      ${guide.setting ? `<p class="sy-setting">${storyEsc(guide.setting)}</p>` : ''}
+      <section class="sy-block" data-block="cast">
+        <h2>人物 · 陈屿与 Portside 的日常</h2>
+        <div class="sy-people">${storyPeopleHtml(guide)}</div>
+      </section>
+      <section class="sy-block" data-block="subplots">
+        <h2>三条副线 · 贯穿六篇</h2>
+        <div class="sy-subplots">${storySubplotsHtml(guide)}</div>
       </section>
       <section class="sy-block" data-block="route">
-        <h2>六站路线 · 从认识世界到安顿自身</h2>
-        <div class="sy-route">${STORY_STOPS.map((st, i) => storyStopHtml(st, i)).join('')}</div>
-      </section>
-      <section class="sy-block" data-block="trend">
-        <h2>六篇的情感基调</h2>
-        <div class="sy-trend">${storyTrendSvg()}</div>
-      </section>
-      <section class="sy-block" data-block="cast">
-        <h2>谁贯穿了全书</h2>
-        <div class="sy-cast" role="table" aria-label="十一位主要人物在六篇中的出场分布">${storyCastHtml()}</div>
-        <p class="sy-cast-eg"><b>最有力三例</b>：小波（篇0 捡石测磁 → 篇4 拄拐提案）· 利奥（篇0 观星 → 篇5 备考）· 奶奶（篇2 开饭馆 → 篇5 健康年）</p>
-        <p class="sy-cast-note">两个「<b>同名族</b>」，别当成一个角色：<b>林</b> = 林老师（篇0/4）· 大学生林（篇1）· 店主老林（篇3）· 奶奶的孙辈林（篇4下篇/篇5）；<b>梅</b> = 小梅（篇0）· 同学梅（篇1）· 梅姨（篇3，成年）· 妹妹梅（篇4/5）。这是刻意的「小镇同姓氏族」—— 记场景，别只记名字。</p>
-      </section>
-      <section class="sy-block" data-block="relay">
-        <h2>跨篇接力 · 前篇埋的人和题，后篇都接着写</h2>
-        <div class="sy-relay">${storyRelayHtml()}</div>
+        <h2>六篇故事 · 从抵达到毕业</h2>
+        <p class="sy-total">全书 ${chapters.length} 篇 · ${totalSent} 句 · ${totalTarget} 个目标词标注 · ${uniqueWords} 个唯一目标词</p>
+        <div class="sy-route">${chapters.map((ch, i) => storyChapterHtml(ch, i)).join('')}</div>
       </section>
       <section class="sy-block" data-block="usage">
         <div class="sy-usage">
           <h2>怎么用它来记单词</h2>
           <ul>
-            <li>读某篇之前，先扫一眼它的<b>场景链</b> —— 带着画面进正文，生词的落点就是这些画面。</li>
-            <li>读完一篇，回来看它的<b>承接点</b> —— 「埋题」和「作答」常隔着好几篇，串起来才成故事。</li>
+            <li>读某篇之前，先扫一眼它的<b>场景链</b> —— 带着 Portside 的画面进正文，生词的落点就是这些场景。</li>
+            <li>读完一篇，回来看它的<b>一句话梗概</b>，把事件顺序和词串起来；三条副线会多次回扣。</li>
             <li>想不起一个词，先想它出现在哪一幕 —— <b>场景是记忆的抽屉</b>。</li>
-            <li>阅读顺序就是现在的篇序 0→5；篇0 可拆两段看：卷一二是「认识世界」，卷三四是「照料生命」。</li>
+            <li>阅读顺序就是现在的篇序 1→6；故事里的句数、词数直接读导入数据，本页不另写一份。</li>
           </ul>
-          <p class="sy-close">一句话总结全书：一群孩子在课堂上第一次听说「大气裹住我们呼吸的氧气」；若干年后，其中一个孩子拄过的拐、修过的水嘴、照顾过的奶奶，都变成了另一代孩子画里的树与夜里的星。</p>
+          <p class="sy-close">一句话总结全书：陈屿辞职到 Portside 读环境数据科学硕士，在校园、房租、海岸侵蚀、博物馆展览、马拉松与日常规则里，慢慢把旧手艺和新生活接在一起。</p>
         </div>
       </section>
     </div>`;

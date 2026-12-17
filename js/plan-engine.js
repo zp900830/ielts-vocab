@@ -86,9 +86,10 @@
     return !!(g && g.excluded);
   }
   /* 低价值词默认不进任何攻词队列；用户手动「加入攻词」后由 explicit 覆盖。 */
-  function gongciIsLowSkipped(st, w, tierOf) {
+  function gongciIsLowSkipped(st, w, tierOf, includeLow) {
     const g = st && st.gongci && st.gongci[w];
     if (g && g.explicit) return false;
+    if (includeLow) return false;
     return gcIsLowTier(w, tierOf);
   }
   function gongciIsWeak(st, w, opts) {
@@ -96,7 +97,7 @@
     if (!g) return false;
     if (g.excluded) return false;
     const o = opts || {};
-    if (gongciIsLowSkipped(st, w, o.tierOf)) return false;
+    if (gongciIsLowSkipped(st, w, o.tierOf, o.includeLow)) return false;
     if (g.known) return false;
     if (g.leech) return true;
     if (g.lastResult === 'wrong') return true;
@@ -200,6 +201,9 @@
     const o = opts || {};
     const boundary = Number.isInteger(o.boundaryHour) ? o.boundaryHour : 4;
     const wordsOf = typeof o.wordsOf === 'function' ? o.wordsOf : function () { return []; };
+    /* 旧故事（v6 之前）的 contact 事件没有 sv 标记：按旧全局句号经 sentOf 映射到新故事同篇同词句；
+       新事件带 sv:2 直接用 ev.s。事件本身不改写、eventId 不变。 */
+    const sentOf = typeof o.sentOf === 'function' ? o.sentOf : function (s) { return s; };
     // 续算：传了 state 就在它上面接着走。不传时行为与旧实现逐字一致（从空重建）。
     // 传了 state 就**不再动它的 plan** —— 续算方自己保证 plan 已经在那份拷贝里。
     const st = o.state || Object.assign(emptyState(), { plan: o.plan || null });
@@ -265,15 +269,19 @@
       if (ev.type === 'contact') {
         if (!ev.w) continue;
         const slot = st.words[ev.w] || (st.words[ev.w] = newWord());
-        const sKey = String(ev.s);
-        st.sents[ev.s] = { lastReadAt: Math.max(st.sents[ev.s] ? st.sents[ev.s].lastReadAt : 0, ev.ts || 0) };
+        const sUse = Number(ev.sv) === 6 ? ev.s : sentOf(ev.s, ev);
+        const sKey = String(sUse);
+        st.sents[sKey] = { lastReadAt: Math.max(st.sents[sKey] ? st.sents[sKey].lastReadAt : 0, ev.ts || 0) };
         if (!daySents.has(day)) daySents.set(day, new Set());
         daySents.get(day).add(sKey);
         /* 今天实际读完的句子集合（按句去重、保留当天首次接触时间戳），攻词当日词表唯一来源。 */
         const dmap = st.daySentIds[day] || (st.daySentIds[day] = {});
         if (!(sKey in dmap) || (ts && ts < dmap[sKey])) dmap[sKey] = ts;
         st.wordSents[ev.w] = sKey;
-        const creditKey = ev.w + '|' + sKey + '|' + day;
+        /* 接触账去重键：旧事件用原句号（old:）防止不同旧句锚到同一新句时少计 reps；
+           新事件（sv:2）用新句号，与旧口径逐字一致。 */
+        const creditSent = Number(ev.sv) === 6 ? sKey : ('old:' + String(ev.s));
+        const creditKey = ev.w + '|' + creditSent + '|' + day;
         /* 毕业词再被读到也照样进账（Task 2.5）。原来这里挡着 `before !== 'graduated'` 是
            "毕业 = 永不再见"的另一半：事件不进来，引擎就算把词排回池子，due 也永远不顺延，
            同一句会被天天重排。回炉这一遍是实打实的一次接触 —— reps 继续加、
@@ -527,6 +535,9 @@
     const now = o.now || Date.now();
     const total = o.totalSents || 0;
     const wordsOf = typeof o.wordsOf === 'function' ? o.wordsOf : function () { return []; };
+    /* 旧故事（v6 之前）的 contact 事件没有 sv 标记：按旧全局句号经 sentOf 映射到新故事同篇同词句；
+       新事件带 sv:2 直接用 ev.s。事件本身不改写、eventId 不变。 */
+    const sentOf = typeof o.sentOf === 'function' ? o.sentOf : function (s) { return s; };
     const rate = o.rate || 1;
     const secNew = (o.secNew || 25) / rate;
     const secReview = (o.secReview || 8) / rate;
@@ -745,6 +756,9 @@
     const boundary = Number.isInteger(o.boundaryHour) ? o.boundaryHour : 4;
     const total = o.totalSents || 0;
     const wordsOf = typeof o.wordsOf === 'function' ? o.wordsOf : function () { return []; };
+    /* 旧故事（v6 之前）的 contact 事件没有 sv 标记：按旧全局句号经 sentOf 映射到新故事同篇同词句；
+       新事件带 sv:2 直接用 ev.s。事件本身不改写、eventId 不变。 */
+    const sentOf = typeof o.sentOf === 'function' ? o.sentOf : function (s) { return s; };
     // 用 Number.isFinite 而不是 `||`：`o.maxDays || 1095` 会把合法的 0 吃掉，
     // 于是「只许跑 0 天」这个输入永远传不进来（封顶分支因此在测试里根本走不到）。
     const maxDays = Number.isFinite(o.maxDays) ? o.maxDays : 1095;
@@ -942,7 +956,7 @@
     Object.keys(gc).forEach(function (w) {
       const g = gc[w];
       if (!g || g.excluded || !g.screened || g.known || !g.lastResult || !g.due) return;
-      if (gongciIsLowSkipped(st, w, o.tierOf)) return;
+      if (gongciIsLowSkipped(st, w, o.tierOf, o.includeLow)) return;
       const due = gongciEffectiveDue(st, g, boundary);
       if (dayKey(due, boundary) <= today) out.push(w);
     });
@@ -967,7 +981,7 @@
     Object.keys(gc).forEach(function (w) {
       const g = gc[w];
       if (g && g.excluded) return;
-      if (gongciIsLowSkipped(st, w, o.tierOf)) return;
+      if (gongciIsLowSkipped(st, w, o.tierOf, o.includeLow)) return;
       if (g && g.screened && !g.known && !g.lastResult) out.push(w);
     });
     out.sort(function (a, b) {
@@ -994,7 +1008,7 @@
     const ws = (st && st.words) || {};
     const dg = (st && st.gcDaily && st.gcDaily[day]) || {};
     const dueSet = {};
-    (Array.isArray(o.excludeDue) ? o.excludeDue : gongciDue(st, { now: now, boundaryHour: boundary, tierOf: o.tierOf }))
+    (Array.isArray(o.excludeDue) ? o.excludeDue : gongciDue(st, { now: now, boundaryHour: boundary, tierOf: o.tierOf, includeLow: o.includeLow }))
       .forEach(function (w) { dueSet[w] = 1; });
     const out = [];
     const seen = {};
@@ -1004,7 +1018,7 @@
       seen[w] = true;
       const g = gc[w];
       if (g && g.excluded) continue;
-      if (gongciIsLowSkipped(st, w, o.tierOf)) continue;
+      if (gongciIsLowSkipped(st, w, o.tierOf, o.includeLow)) continue;
       if (g && g.known) continue;
       if (dg.gcScreenSkip && dg.gcScreenSkip[w]) continue;
       const slot = ws[w];
@@ -1027,7 +1041,7 @@
     Object.keys(gc).forEach(function (w) {
       const g = gc[w];
       if (!g || g.excluded || !g.screened || g.known || !g.lastResult || !g.due) return;
-      if (gongciIsLowSkipped(st, w, o.tierOf)) return;
+      if (gongciIsLowSkipped(st, w, o.tierOf, o.includeLow)) return;
       const due = gongciEffectiveDue(st, g, boundary);
       if (dayKey(due, boundary) <= today) return;
       if (!min || due < min) min = due;
@@ -1049,7 +1063,7 @@
       seen[w] = true;
       const g = st && st.gongci && st.gongci[w];
       if (g && g.excluded) { excluded++; continue; }
-      if (gongciIsWeak(st, w, { tierOf: o.tierOf })) { weak++; continue; }
+      if (gongciIsWeak(st, w, { tierOf: o.tierOf, includeLow: o.includeLow })) { weak++; continue; }
       if (g && g.known) { verified++; continue; }
       passed++;
       if (ws[w] && (ws[w].reps || 0) > 0) passedTouched++; else untouched++;
@@ -1072,7 +1086,7 @@
       out.total++;
       const g = st && st.gongci && st.gongci[w];
       if (g && g.excluded) { out.excluded++; continue; }
-      if (gongciIsWeak(st, w, { tierOf: o.tierOf })) { out.weak++; continue; }
+      if (gongciIsWeak(st, w, { tierOf: o.tierOf, includeLow: o.includeLow })) { out.weak++; continue; }
       if (g && g.known) { out.verified++; continue; }
       if (ws[w] && (ws[w].reps || 0) > 0) { out.passed++; continue; }
       out.untouched++;
@@ -1182,7 +1196,7 @@
     Object.keys(gc).forEach(function (w) {
       const g = gc[w];
       if (!g || g.excluded || !g.screened || g.known) return;
-      if (gongciIsLowSkipped(st, w, o.tierOf)) return;
+      if (gongciIsLowSkipped(st, w, o.tierOf, o.includeLow)) return;
       if (bucket[w] !== undefined) return;
       const at = g.gradedAt || 0;
       if (!at) return;
@@ -1214,7 +1228,8 @@
     const count = function (m) { return m ? Object.keys(m).length : 0; };
     const keysSet = function (m) { const s = {}; if (m) Object.keys(m).forEach(function (w) { s[w] = 1; }); return s; };
     const isExcluded = function (w) { return !!(gc[w] && gc[w].excluded); };
-    const isLow = function (w) { return !isExcluded(w) && gongciIsLowSkipped(st, w, tierOf); };
+    const includeLow = !!o.includeLow;
+    const isLow = function (w) { return !isExcluded(w) && gongciIsLowSkipped(st, w, tierOf, includeLow); };
 
     /* 今日句号集合（当天实际完成通读的 contact 事件，多次/混合模式均合并去重）。 */
     const dayMap = (st && st.daySentIds && st.daySentIds[today]) || {};
@@ -1263,7 +1278,7 @@
 
     /* 到期复习（每日封顶 30；今日已复习/今日已跳过的词都从今日队列移除，
        跳过的词不记完成、不改到期日，明天自然再出现）。 */
-    const dueAll = gongciDue(st, { now: now, boundaryHour: boundary, tierOf: tierOf });
+    const dueAll = gongciDue(st, { now: now, boundaryHour: boundary, tierOf: tierOf, includeLow: includeLow });
     const reviewDoneWords = Object.keys(reviewed).filter(function (w) { return !isExcluded(w) && !isLow(w); });
     const reviewDone = reviewDoneWords.length;
     const reviewAllow = Math.max(0, GC_REVIEW_CAP - reviewDone);
@@ -1320,7 +1335,7 @@
        今日出现句数多优先；学一学第一次跳过移到今日队尾、第二次跳过顺延明天（今天不再出现）；
        每日 40 负荷闸仍然保留。 */
     const wordStats = { firstToday: wordFirst, sentCount: wordSentCount };
-    const learnAllRaw = gongciLearn(st, { stats: wordStats, tierOf: tierOf });
+    const learnAllRaw = gongciLearn(st, { stats: wordStats, tierOf: tierOf, includeLow: includeLow });
     const learnDeferredSkipList = [];
     const learnCandidates = learnAllRaw.filter(function (w) {
       if (learnedSet[w] || clozeSkipSet[w]) return false;
@@ -1377,8 +1392,8 @@
     }).length : 0;
 
     const valueTiers = gongciValueTiers(allWords, { tierOf: tierOf });
-    const tiers = gongciTiers(st, allWords, { tierOf: tierOf });
-    const status = gongciStatus(st, allWords, { tierOf: tierOf });
+    const tiers = gongciTiers(st, allWords, { tierOf: tierOf, includeLow: includeLow });
+    const status = gongciStatus(st, allWords, { tierOf: tierOf, includeLow: includeLow });
     const weakCount = status.weak;
     const testedCount = testedWords.length;
     const knownCount = screenKnownList.length;
@@ -1394,7 +1409,7 @@
       const g = gc[w];
       if (!g) return;
       if (g.excluded) { excludedWords.push(w); return; }
-      if (gongciIsLowSkipped(st, w, tierOf) && (g.screened || g.known || g.lastResult || g.due || g.weak)) {
+      if (gongciIsLowSkipped(st, w, tierOf, includeLow) && (g.screened || g.known || g.lastResult || g.due || g.weak)) {
         lowValueAutoRemoved.push(w);
       }
     });
@@ -1418,7 +1433,7 @@
     Object.keys(gc).forEach(function (w) {
       const g = gc[w];
       if (!g || g.excluded || !g.screened || g.known || !g.lastResult || !g.due) return;
-      if (gongciIsLowSkipped(st, w, tierOf)) return;
+      if (gongciIsLowSkipped(st, w, tierOf, includeLow)) return;
       const eff = gongciEffectiveDue(st, g, boundary);
       if (dayKey(eff, boundary) === tomorrow) dueTomorrow++;
     });
@@ -1497,7 +1512,7 @@
       status: status,
       valueTiers: valueTiers,
       dueTomorrow: dueTomorrow,
-      nextDue: gongciNextDue(st, { now: now, boundaryHour: boundary, tierOf: tierOf }),
+      nextDue: gongciNextDue(st, { now: now, boundaryHour: boundary, tierOf: tierOf, includeLow: includeLow }),
       target: clampGongciTarget(o.target != null ? o.target : (st && st.gongciTarget)),
       wordFirst: wordFirst,
       wordSentCount: wordSentCount,
