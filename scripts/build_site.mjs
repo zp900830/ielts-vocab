@@ -32,6 +32,7 @@ const FILES = [
   'data/chapters.json',
   'data/collocations.json',
   'data/word-tiers.json',
+  'data/context-senses.json',
   'data/story-guide.json',
   'data/story-legacy.json',
   // 3.0 PWA：真实 service worker 文件（scope /，/admin/ 与数据 JSON 放行）。缺它则 SW 注册 404、离线兜底失效。

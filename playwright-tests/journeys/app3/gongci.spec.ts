@@ -152,6 +152,12 @@ async function openGongci(page: import('@playwright/test').Page) {
   await page.waitForFunction(() => {
     try { return (window as unknown as { __APP_READY?: boolean }).__APP_READY === true && typeof TASK === 'object' && !!TASK.state() && TASK.state().v === 2; } catch (e) { return false; }
   }, undefined, { timeout: 20000 });
+  // 2026-12-18：进页先给「开始今日攻词（共 X 词）」确认屏（防误触），测试统一点开始。
+  try {
+    if (await page.locator('.gc-page[data-gc-phase="confirm"] [data-gc-start]').count()) {
+      await page.locator('.gc-page[data-gc-phase="confirm"] [data-gc-start]').click();
+    }
+  } catch (e) {}
 }
 
 function firstSense(m: string) {
@@ -166,11 +172,15 @@ async function answerMeaning(page: import('@playwright/test').Page, word: string
     return;
   }
   const sense = firstSense(mOverride || BASE_VOCAB[word]?.m || '');
+  const ctx = await page.evaluate((w) => {
+    try { return typeof contextSenseOf === 'function' ? (contextSenseOf(w, 0) || '') : ''; } catch (e) { return ''; }
+  }, word).catch(() => '');
+  const ctxSense = firstSense(ctx);
   const opts = card.locator('[data-gc-meaning-opt]');
   const n = await opts.count();
   for (let i = 0; i < n; i++) {
     const txt = await opts.nth(i).innerText();
-    const hit = txt.includes(sense);
+    const hit = txt.includes(sense) || (!!ctxSense && txt.includes(ctxSense));
     if (hit === correct) { await opts.nth(i).click(); return; }
   }
   await opts.first().click();
@@ -233,9 +243,12 @@ test.describe('攻词 v2（认义优先 / 分档 / 跳过与不学）', () => {
     await page.reload();
     await expect(page.locator('[data-gc-home-screen]')).toContainText('测一测 0/6');
     await expect(page.locator('[data-gc-home-screen]')).toContainText('低价值 3');
-    await expect(page.locator('[data-gc-home-total]')).toHaveText('全量 9 词');
+    await expect(page.locator('[data-gc-home-total]')).toHaveText('今日遇到 9 词');
     await page.locator('#gcEntry .gc-e-title').click();
     await expect(page).toHaveURL(/#\/gongci$/);
+    await expect(page.locator('.gc-page')).toHaveAttribute('data-gc-phase', 'confirm');
+    await expect(page.locator('[data-gc-start]')).toContainText('开始今日攻词（共 6 词）');
+    await page.locator('[data-gc-start]').click();
     await expect(page.locator('.gc-page')).toHaveAttribute('data-gc-phase', 'screen');
 
     // 引导 v4；拼写开关默认关
@@ -247,7 +260,7 @@ test.describe('攻词 v2（认义优先 / 分档 / 跳过与不学）', () => {
 
     await expect(page.locator('[data-gc-stat="screen"]')).toContainText('测一测 0/6');
     await expect(page.locator('[data-gc-stat="screen"]')).toContainText('低价值 3');
-    await expect(page.locator('[data-gc-stat="today"]')).toContainText('今日读完 6 句 · 全量 9 词');
+    await expect(page.locator('[data-gc-stat="today"]')).toContainText('今日读完 6 句 · 今日遇到 9 词');
 
     const screenCard = page.locator('[data-gc-card="screen"]');
     await expect(screenCard.locator('.gc-word')).toHaveText('congestion');
@@ -324,7 +337,7 @@ test.describe('攻词 v2（认义优先 / 分档 / 跳过与不学）', () => {
     await expect(fin.locator('[data-gc-sum="excluded"]')).toHaveText('1');
     await expect(fin.locator('[data-gc-sum="rate"]')).toHaveText('60%');
     await expect(fin.locator('[data-gc-sum="due-tomorrow"]')).not.toHaveText('—');
-    await expect(fin.locator('[data-gc-breakdown]')).toContainText('全量 9 = 实测 5 + 跳过 0 + 低价值 3 + 已排除 1');
+    await expect(fin.locator('[data-gc-breakdown]')).toContainText('今日遇到 9 词（含重复出现的同一词只计一次）= 实测 5 + 跳过 0 + 低价值 3 + 已排除 1');
     await expect(fin.locator('[data-gc-skipped-incomplete]')).toContainText('跳过 0 个，未完成');
     const lowBox = fin.locator('[data-gc-low-removed]');
     await expect(lowBox).toContainText('carriage');

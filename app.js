@@ -8,11 +8,18 @@
   const ROUTES = ['home', 'gongci', 'stats', 'words', 'collocations', 'listen', 'me', 'story'];
   /* refine3 ⑦：「正在载入…」占位统一出口。薄荷绿三点轻脉冲（纯 CSS，见 index.html 的 .iel-loading），
      尊重 prefers-reduced-motion；role=status 让读屏知道在加载，而不是一片空白。 */
-  function loadingHtml() {
-    /* 情感化 loading（2026-09-26 用户）：单词卡小精灵（会眨眼轻跳）+ 拟人文案；reduced-motion 降级为静止 */
+  function loadingHtml(page) {
+    /* 情感化 loading（2026-09-26 用户）：单词卡小精灵（会眨眼轻跳）+ 拟人文案；reduced-motion 降级为静止。
+       2026-12-18：文案按页面区分，随身听不再显示「单词卡马上就来」。 */
+    const MSG = {
+      home: '正在加载首页', gongci: '正在准备攻词', stats: '正在整理学习数据',
+      words: '正在整理单词本', collocations: '正在加载词伙表', listen: '正在准备随身听',
+      me: '正在准备「我的」', story: '正在加载故事脉络',
+    };
+    const msg = MSG[page] || '正在加载学习数据';
     return '<div class="iel-loading" role="status" aria-live="polite">'
       + '<span class="ld-buddy" aria-hidden="true"><span class="ld-card"><i class="ld-eye l"></i><i class="ld-eye r"></i><i class="ld-cheek l"></i><i class="ld-cheek r"></i><i class="ld-mouth"></i></span><span class="ld-shadow"></span></span>'
-      + '<span class="ld-line"><span class="ld-msg">单词卡马上就来</span>'
+      + '<span class="ld-line"><span class="ld-msg">' + msg + '</span>'
       + '<span class="ld-dots" aria-hidden="true"><i></i><i></i><i></i></span></span></div>';
   }
   let cur = 'home';
@@ -89,7 +96,7 @@
       let logged = false;
       try { logged = !!(TASK.isLoggedIn && TASK.isLoggedIn()); } catch (e) {}
       if (!logged) {
-        view.innerHTML = loadingHtml();
+        view.innerHTML = loadingHtml(cur);
         window.__routeLocked = cur;
         TASK.ensureLogin().then(function (ok) {
           let h = 'home';
@@ -103,17 +110,17 @@
       window.__routeLocked = '';
     }
     if (cur === 'home' && window.APP3 && window.APP3.renderHome) return window.APP3.renderHome(view);
-    if (cur === 'home') { view.innerHTML = loadingHtml(); return; }
+    if (cur === 'home') { view.innerHTML = loadingHtml('home'); return; }
     if (cur === 'gongci' && window.APP3 && window.APP3.renderGongci) return window.APP3.renderGongci(view);
-    if (cur === 'gongci') { view.innerHTML = loadingHtml(); return; }
+    if (cur === 'gongci') { view.innerHTML = loadingHtml('gongci'); return; }
     if (cur === 'stats' && window.APP3 && window.APP3.renderStats) return window.APP3.renderStats(view);
-    if (cur === 'stats') { view.innerHTML = loadingHtml(); return; }
+    if (cur === 'stats') { view.innerHTML = loadingHtml('stats'); return; }
     if (cur === 'words' && window.APP3 && window.APP3.renderWords) return window.APP3.renderWords(view);
-    if (cur === 'words') { view.innerHTML = loadingHtml(); return; }
+    if (cur === 'words') { view.innerHTML = loadingHtml('words'); return; }
     if (cur === 'collocations' && window.APP3 && window.APP3.renderCollocations) return window.APP3.renderCollocations(view);
-    if (cur === 'collocations') { view.innerHTML = loadingHtml(); return; }
+    if (cur === 'collocations') { view.innerHTML = loadingHtml('collocations'); return; }
     if (cur === 'listen' && window.APP3 && window.APP3.renderListen) return window.APP3.renderListen(view);
-    if (cur === 'listen') { view.innerHTML = loadingHtml(); return; }
+    if (cur === 'listen') { view.innerHTML = loadingHtml('listen'); return; }
     if (cur === 'me') return renderMe(view);
     /* 故事脉络（2026-10-10）：纯静态内容页，不依赖 dataReady / 登录 —— 冷启动直链也直接画。 */
     if (cur === 'story') return renderStory(view);
@@ -136,7 +143,25 @@
     const wplay = e.target.closest('.wd-play');
     if (wplay) { playSentence(Number(wplay.dataset.a), Number(wplay.dataset.gi)); return; }
     const wrow = e.target.closest('.wb-row');
-    if (wrow) { toggleWordRow(wrow); return; }
+    if (wrow) { toggleWordRow(wrow); try { if (typeof window.recentRecord === 'function') window.recentRecord(wrow.dataset.w, 'words'); } catch (er) {} return; }
+    const wloc = e.target.closest('.wd-locate');
+    if (wloc) { locateFromWords(wloc.getAttribute('data-locate-word') || wloc.dataset.locateWord); return; }
+    const wrev = e.target.closest('.wd-review-add');
+    if (wrev) {
+      const w = wrev.getAttribute('data-review-add');
+      lrwMark(w, { due: lrwToday(), mastered: false });
+      wrev.textContent = '已加入复习';
+      try { if (typeof showAbToast === 'function') showAbToast('已把「' + w + '」加入复习队列'); } catch (er) {}
+      return;
+    }
+    const wmas = e.target.closest('.wd-mastered');
+    if (wmas) {
+      const w = wmas.getAttribute('data-word-mastered');
+      lrwMark(w, { mastered: true });
+      wmas.textContent = '已标记掌握';
+      try { if (typeof showAbToast === 'function') showAbToast('已标记「' + w + '」已掌握，不再出现在复习里'); } catch (er) {}
+      return;
+    }
     const wm = e.target.closest('.wb-more');
     if (wm) { appendWordsBatch(wm); return; }
     // 随身听卡片（M4，每次重渲的节点，走事件代理）
@@ -151,6 +176,21 @@
     const lsStop = e.target.closest('.ls-stop');
     if (lsStop) { TASK.listenStop(); return; }
     // 随身听范围切换（2026-09-28 用户加）：全部文章 ↔ 仅今日任务（循环）
+    const lsRate = e.target.closest('.ls-speed');
+    if (lsRate) {
+      try {
+        const ctxR = (typeof TASK !== 'undefined' && TASK.listenState) ? TASK.listenState() : null;
+        const curR = (ctxR && Number(ctxR.rate)) ? Number(ctxR.rate) : 1;
+        const optsR = [0.8, 1, 1.2, 1.5, 2];
+        let ni = 0, best = 99;
+        optsR.forEach((v, i) => { const diff = Math.abs(v - curR); if (diff < best) { best = diff; ni = i; } });
+        const nextR = optsR[(ni + 1) % optsR.length];
+        if (typeof pickRate === 'function') pickRate(nextR);
+        else if (typeof setRate === 'function') setRate(nextR);
+        updateListenCard();
+      } catch (err) {}
+      return;
+    }
     const lsSrc = e.target.closest('.ls-src');
     if (lsSrc && !lsSrc.classList.contains('ls-jump')) { try { TASK.listenSetSrc(TASK.listenSrc === 'today' ? 'all' : 'today'); } catch (err) {} return; }
     // 快速跳转（2026-10-12 用户：随身听一级页支持跳某章某句，与任务模式交互一致 ——
@@ -232,7 +272,7 @@
   function renderHome(view) {
     // 数据未就绪时先占位：initApp 拉完数据会再调一次 route()（见 index.html）。
     if (typeof dataReady === 'undefined' || !dataReady) {
-      view.innerHTML = loadingHtml();
+      view.innerHTML = loadingHtml('home');
       return;
     }
     const cards = SECTIONS.map((s, a) => {
@@ -265,8 +305,10 @@
       gcBtnTxt = gcT && gcT.totalWords > 0 ? '查看完成页' : '去刷句 / 查看攻词';
       gcSub += gcRateTxt;
     } else if (gcT) {
-      gcSub = gcT.sentencesDone === 0 ? '今天还没刷句；先刷句再攻词效果更好' : `今日已读 ${gcT.sentencesDone} 句，全量 ${gcT.totalWords} 词待验证`;
+      gcSub = gcT.sentencesDone === 0 ? '今天还没刷句；先刷句再攻词效果更好' : `今日已读 ${gcT.sentencesDone} 句，今日遇到 ${gcT.totalWords} 词`;
     }
+    const gcDueN = gcT ? gcDueCount(gcT) : 0;
+    const gcDueTxt = gcT && gcT.paused ? '' : (gcDone ? '今天到期的词已清完' : `今天到期 ${gcDueN} 词，预计 ${gcEstMinutes(gcDueN)} 分钟`);
     const gcEntry = `<section class="gc-entry" id="gcEntry" aria-label="攻词模式入口"${gcT ? ` data-gc-entry-done="${gcDone ? '1' : '0'}"` : ''}>
       <div class="gc-e-main">
         <div class="gc-e-title"><i class="ri-sword-line" aria-hidden="true"></i>攻词模式</div>
@@ -274,12 +316,23 @@
         <div class="gc-e-nums">
           <span class="gc-pill" data-gc-home-review>今日复习 ${gcT ? gcT.reviewDone : 0}/${gcT ? gcT.reviewTotal : 0}${gcT && gcT.reviewDeferred > 0 ? ' · 顺延 ' + gcT.reviewDeferred : ''}</span>
           <span class="gc-pill" data-gc-home-screen>测一测 ${gcT ? gcT.screenTestedCount : 0}/${gcDen}${gcT && gcT.skippedCount > 0 ? ' · 跳过 ' + gcT.skippedCount : ''}${gcT && gcT.lowValueCount > 0 ? ' · 低价值 ' + gcT.lowValueCount : ''}</span>
-          ${gcT && gcT.totalWords > 0 ? `<span class="gc-pill" data-gc-home-total>全量 ${gcT.totalWords} 词</span>` : ''}
+          ${gcT && gcT.totalWords > 0 ? `<span class="gc-pill" data-gc-home-total title="今天读到的句子里的目标词（含重复出现的同一词只计一次）">今日遇到 ${gcT.totalWords} 词</span>` : ''}
         </div>
+        ${gcDueTxt ? `<div class="gc-e-due" data-gc-home-due>${esc(gcDueTxt)}</div>` : ''}
       </div>
       <button class="gc-e-go" id="gcOpen" type="button"><i class="ri-sword-line" aria-hidden="true"></i>${esc(gcBtnTxt)}</button>
     </section>`;
-    view.innerHTML = `<h1 class="pg-title">首页</h1><div class="home-banner" id="homeBanner"></div>${gcEntry}<div class="art-grid">${cards}</div>`;
+    let chSum = 0, chUniq = 0;
+    try {
+      const cs = (typeof CHAPTERS !== 'undefined' && Array.isArray(CHAPTERS)) ? CHAPTERS : [];
+      const uset = new Set();
+      cs.forEach((c) => { (c.words || []).forEach((w) => { chSum++; uset.add(String(w).toLowerCase()); }); });
+      chUniq = uset.size;
+    } catch (e) {}
+    const vocabN = (typeof VOCAB !== 'undefined' && VOCAB) ? Object.keys(VOCAB).length : chUniq;
+    view.innerHTML = `<h1 class="pg-title">首页</h1><div class="home-banner" id="homeBanner"></div>${gcEntry}<div class="art-grid">${cards}</div>
+      <p class="home-scope-note wb-hint">口径：六章目标词合计 ${chSum} 次标注（同一词跨章 / 重复出现都计入）· 去重后 ${chUniq} 个唯一词（与单词本、词库「全部词库」的 ${vocabN} 个同一批词）。章卡「今天 X/Y 句」为该篇今日分配，合计 = 今日总计划。</p>
+      <div class="home-story-entry-wrap"><a class="home-story-entry" href="#/story"><i class="ri-route-line" aria-hidden="true"></i>故事脉络：六篇故事线一览 →</a></div>`;
     const gcOpenBtn = document.getElementById('gcOpen');
     if (gcOpenBtn) gcOpenBtn.addEventListener('click', () => { location.hash = '#/gongci'; });
     // 整张攻词卡片都可点（不再只认右下角那颗按钮；点标题/说明/胶囊同样进攻词）。
@@ -368,8 +421,12 @@
     return gcSpellingEnabled() && gcTierOf(w) === 'prod';
   }
   function gcUsPhon(info) {
+    try { if (typeof window.accentPhon === 'function') return window.accentPhon(info) || ''; } catch (e) {}
     const p = info && (info.us || info.p);
     return p ? '/' + String(p).replace(/^\//, '').replace(/\/$/, '') + '/' : '';
+  }
+  function gcAccentLabel() {
+    try { return typeof window.accentName === 'function' ? window.accentName() : '美式'; } catch (e) { return '美式'; }
   }
   function gcWordsOfSent(s) {
     try {
@@ -439,19 +496,130 @@
     const arr = gcWordSentIndexMap()[String(w || '').toLowerCase()];
     return (arr && arr.length) ? arr[0] : null;
   }
+  function gcChapterOfSent(gi) {
+    try {
+      let n = 0;
+      for (let a = 0; a < SECTIONS.length; a++) {
+        let c = 0;
+        const paras = SECTIONS[a].paragraphs || [];
+        for (let p = 0; p < paras.length; p++) c += paras[p].length;
+        if (gi < n + c) return a;
+        n += c;
+      }
+    } catch (e) {}
+    return 0;
+  }
+  function gcContextSense(w, gi) {
+    try {
+      if (gi == null || typeof contextSenseOf !== 'function') return '';
+      return contextSenseOf(String(w || '').toLowerCase(), gcChapterOfSent(gi)) || '';
+    } catch (e) { return ''; }
+  }
+  /* 目标词所在段 ±1 的词（优先做干扰项：同场景、同词性，比整章随机词更贴近语境） */
+  function gcNearWordsForSentence(ch, gi) {
+    try {
+      const sec = SECTIONS[ch];
+      if (!sec || gi == null) return [];
+      let start = 0;
+      for (let a = 0; a < ch; a++) {
+        const ps = (SECTIONS[a] && SECTIONS[a].paragraphs) || [];
+        for (let p = 0; p < ps.length; p++) start += ps[p].length;
+      }
+      let local = Number(gi) - start;
+      if (!Number.isFinite(local) || local < 0) return [];
+      const paras = sec.paragraphs || [];
+      let pi = -1, acc = 0;
+      for (let p = 0; p < paras.length; p++) {
+        if (local < acc + paras[p].length) { pi = p; break; }
+        acc += paras[p].length;
+      }
+      if (pi < 0) return [];
+      const out = [], seen = {};
+      for (let p = Math.max(0, pi - 1); p <= Math.min(paras.length - 1, pi + 1); p++) {
+        for (let t = 0; t < paras[p].length; t++) {
+          const raw = paras[p][t] || '';
+          const rx = /\[\[([^\]:]+):/g;
+          let m;
+          while ((m = rx.exec(raw))) {
+            const k = String(m[1] || '').trim().toLowerCase();
+            if (k && !seen[k]) { seen[k] = 1; out.push(k); }
+          }
+        }
+      }
+      return out;
+    } catch (e) { return []; }
+  }
+  function gcRelatedWordsForChapter(ch) {
+    try {
+      const sec = SECTIONS[ch];
+      if (!sec) return [];
+      const out = [], seen = {};
+      const push = (w) => { const k = String(w || '').trim().toLowerCase(); if (k && !seen[k]) { seen[k] = 1; out.push(k); } };
+      const cs = (typeof CHAPTERS !== 'undefined' && Array.isArray(CHAPTERS)) ? CHAPTERS : [];
+      const c = cs.find((x) => x && x.title === sec.title);
+      if (c && Array.isArray(c.words)) c.words.forEach(push);
+      /* 同章正文里实际标出来的目标词也纳入（词表分章与课文偶尔不同步时兜底；仍属同一语境）。 */
+      const paras = sec.paragraphs || [];
+      for (let pi = 0; pi < paras.length; pi++) {
+        for (let ti = 0; ti < paras[pi].length; ti++) {
+          const raw = paras[pi][ti] || '';
+          const rx = /\[\[([^\]:]+):/g;
+          let m;
+          while ((m = rx.exec(raw))) push(m[1]);
+        }
+      }
+      return out;
+    } catch (e) { return []; }
+  }
+  /* 最近查过 → 次日复习队列（localStorage ielts-lookup-review-v1：{word:{due:'YYYY-MM-DD'}}） */
+  function lrwToday() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function lrwRead() { try { return JSON.parse(localStorage.getItem('ielts-lookup-review-v1') || '{}') || {}; } catch (e) { return {}; } }
+  function lrwWrite(o) { try { localStorage.setItem('ielts-lookup-review-v1', JSON.stringify(o || {})); } catch (e) {} }
+  function lrwMark(w, patch) {
+    w = String(w || '').toLowerCase().trim();
+    if (!w) return;
+    const rq = lrwRead();
+    rq[w] = Object.assign(rq[w] || { added: Date.now() }, patch || {});
+    lrwWrite(rq);
+  }
+  function gcLookupReviewDue() {
+    try {
+      const rq = JSON.parse(localStorage.getItem('ielts-lookup-review-v1') || '{}') || {};
+      const now = new Date();
+      const today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+      const out = [];
+      Object.keys(rq).forEach((w) => {
+        const ent = rq[w];
+        if (!ent || ent.mastered) return;
+        if (!ent.due || ent.due <= today) out.push(w);
+      });
+      return out;
+    } catch (e) { return []; }
+  }
   function gcTodayInfo() {
     try {
       const SP = window.ShadowPlan;
       if (!SP || typeof SP.gongciToday !== 'function') return null;
       const st = (typeof TASK !== 'undefined' && TASK.state) ? (TASK.state() || SP.emptyState()) : SP.emptyState();
       return SP.gongciToday(st, { now: Date.now(), boundaryHour: GC_DAY_BOUNDARY,
-        wordsOf: gcWordsOfSent, allWords: gcWords(), tierOf: gcTierOf, includeLow: gcIncludeLowEnabled() });
+        wordsOf: gcWordsOfSent, allWords: gcWords(), tierOf: gcTierOf, includeLow: gcIncludeLowEnabled(),
+        extraReview: gcLookupReviewDue() });
     } catch (e) { return null; }
   }
   function gcIsDone(t) {
     if (!t || t.paused) return false;
     return t.reviewDue === 0 && t.screenPending.length === 0 && t.learnQueue.length === 0;
   }
+  /* 今天到期 / 预计分钟（2026-12-18）：到期 = 待复习 + 待测一测 + 待学；预计每词约 30 秒。 */
+  function gcDueCount(t) {
+    if (!t) return 0;
+    return (t.reviewDue || 0) + ((t.screenPending && t.screenPending.length) || 0) + ((t.learnQueue && t.learnQueue.length) || 0);
+  }
+  function gcEstMinutes(n) { return n > 0 ? Math.max(1, Math.ceil(n * 0.5)) : 0; }
+  let _gcEntered = false;
   function gcFmtDate(ts) {
     if (!ts) return '—';
     const d = new Date(ts);
@@ -592,7 +760,7 @@
     } catch (e) {}
     if (here) gcRerender();
   }
-  function gcResetSession() { gcScreenRevealCancel(); _gc = gcFreshSession(); }
+  function gcResetSession() { gcScreenRevealCancel(); _gc = gcFreshSession(); _gcEntered = false; }
   function gcRerender() {
     const view = document.getElementById('appView');
     if (view) renderGongci(view);
@@ -622,7 +790,8 @@
     return html;
   }
   function gcVoiceBtn(extra) {
-    return `<button type="button" class="gc-speak" data-gc-speak="${extra || 'word'}" aria-label="朗读发音"><i class="ri-volume-up-line" aria-hidden="true"></i></button>`;
+    const acc = gcAccentLabel();
+    return `<button type="button" class="gc-speak" data-gc-speak="${extra || 'word'}" aria-label="朗读发音（${esc(acc)}）" title="按当前口音朗读（${esc(acc)}）"><i class="ri-volume-up-line" aria-hidden="true"></i></button>`;
   }
 
   function gcExcludedListHtml(today) {
@@ -663,12 +832,12 @@
       </div>
     </div>
     <div class="gc-subline">
-      <span data-gc-stat="today">今日读完 ${today.sentencesDone} 句 · 全量 ${today.totalWords} 词${today.excludedCount ? ` · 已排除 ${today.excludedCount}` : ''}</span>
+      <span data-gc-stat="today">今日读完 ${today.sentencesDone} 句 · 今日遇到 ${today.totalWords} 词${today.excludedCount ? ` · 已排除 ${today.excludedCount}` : ''}${today.totalWords > 0 ? ` · <b data-gc-due>今天到期 ${gcDueCount(today)} 词，预计 ${gcEstMinutes(gcDueCount(today))} 分钟</b>` : ''}</span>
       <span class="gc-subline-act">
         <button type="button" class="gc-linkbtn gc-spell-toggle${spellOn ? ' on' : ''}" data-gc-spelling-toggle aria-pressed="${spellOn}" title="默认关：只考认义；开启后仅产出词出现拼写题，可跳过，拼错不罚">拼写练习 ${spellOn ? '开' : '关'}</button>
         <button type="button" class="gc-linkbtn gc-low-toggle${lowOn ? ' on' : ''}" data-gc-include-low-toggle aria-pressed="${lowOn}" title="默认关：低价值词（过时实物/罕见术语等）不进复习与学一学；开启后纳入日常队列，不影响已学进度">低价值词 ${lowOn ? '开' : '关'}</button>
         <button type="button" class="gc-linkbtn" data-gc-excluded-toggle aria-expanded="${_gc.excludedOpen}">已排除 ${excludedCount}</button>
-        ${today.paused ? '' : '<button type="button" class="gc-linkbtn" data-gc-pause-open><i class="ri-pause-circle-line" aria-hidden="true"></i> 暂停</button>'}
+        ${(today.paused || today.totalWords === 0 || gcIsDone(today)) ? '' : '<button type="button" class="gc-linkbtn" data-gc-pause-open><i class="ri-pause-circle-line" aria-hidden="true"></i> 暂停</button>'}
       </span>
     </div>
     ${_gc.undoExcluded ? gcUndoBarHtml() : ''}
@@ -890,9 +1059,15 @@
           source = info.ex || ''; zh = info.exZh || '';
         }
       }
+      const chOf = sentenceId != null ? gcChapterOfSent(sentenceId) : null;
+      const ctxSense = gcContextSense(word, sentenceId);
       const mq = window.ShadowPlan.gongciMeaningQuestion(word, info,
         (typeof VOCAB !== 'undefined' && VOCAB) ? VOCAB : {}, {
           zh: zh, day: today ? today.day : '', tierOf: gcTierOf,
+          contextSense: ctxSense,
+          relatedWords: chOf != null ? gcRelatedWordsForChapter(chOf) : [],
+          nearWords: chOf != null ? gcNearWordsForSentence(chOf, sentenceId) : [],
+          fallbackRelated: chOf == null || gcRelatedWordsForChapter(chOf).length < 12,
         });
       return Object.assign({}, mq, {
         sentenceId: sentenceId, source: source, zh: zh,
@@ -941,6 +1116,7 @@
     const info = gcInfo(fb.word);
     const phon = gcUsPhon(info);
     const q = fb.question || {};
+    const senseTxt = (q && (q.senseFull || (q.sense && q.sense.full))) ? (q.senseFull || q.sense.full) : (info.m || '');
     let nextLabel = '继续';
     if (phase === 'review') nextLabel = (today && today.reviewDue > 0) ? '下一题' : '继续';
     else if (phase === 'cloze') nextLabel = (_gc.clozePos + 1 < (_gc.clozeList ? _gc.clozeList.length : 0)) ? '下一题' : '完成';
@@ -958,7 +1134,7 @@
         extra += `<div class="gc-fb-sent"><button type="button" class="gc-ex" data-gc-speak="sentence">${esc(q.source)}</button></div>`;
       }
     } else if (!fb.ok) {
-      extra += `<div class="gc-def">${esc(info.m || '')}</div>`;
+      extra += `<div class="gc-def">${esc(senseTxt)}</div>`;
       if (q.answerMode === 'typing' && q.form && String(q.form).toLowerCase() !== String(fb.word).toLowerCase()) {
         extra += `<div class="gc-fb-note">原句形式：${esc(q.form)}</div>`;
       }
@@ -973,7 +1149,7 @@
         extra += `<div class="gc-fb-sent"><button type="button" class="gc-ex" data-gc-speak="sentence">${esc(q.source)}</button></div>`;
       }
     } else {
-      extra += `<div class="gc-def">${esc(info.m || '')}</div>`;
+      extra += `<div class="gc-def">${esc(senseTxt)}</div>`;
       if (phase === 'spot') {
         extra += '<div class="gc-fb-note">抽查通过，计入「已验证认识」；只确认本次认识，不额外跳级推进间隔。</div>';
       } else if (phase === 'weekly') {
@@ -1131,10 +1307,14 @@
       today.learnDeferred > 0 ? `<div class="gc-deferred">还有 ${today.learnDeferred} 个不认识 / 跳过顺延到明天（今日学上限 40）。</div>` : '',
     ].join('');
     const excludedHtml = gcExcludedListHtml(today);
+    const conquered = (today.screenKnownCount || 0) + (today.learnDone || 0);
+    const tomorrowDue = today.dueTomorrow || 0;
+    const allClear = gcIsDone(today);
     return `<section class="gc-card gc-center gc-finish" data-gc-card="finish">
       <div class="gc-finish-badge" aria-hidden="true"><i class="ri-check-double-line"></i></div>
       <h2 class="gc-finish-title">今天完成了</h2>
-      <p class="gc-finish-sub">今天到此为止，不无限追加新词；明天再来复习。</p>
+      <p class="gc-finish-sub" data-gc-finish-summary><b>今天攻下 ${conquered} 词</b> · <b>明天复习 ${tomorrowDue} 词</b></p>
+      ${allClear ? '<p class="gc-finish-clear" data-gc-clear>今天到期的词已全部清完 ✓</p>' : ''}
       <div class="gc-finish-hero">
         <span class="gc-hero-label">真认识率（认义）</span>
         <b class="gc-hero-rate" data-gc-sum="rate">${rateTxt}</b>
@@ -1142,15 +1322,16 @@
       </div>
       <div class="gc-summary">
         <div class="gc-sum-item"><b data-gc-sum="sentences">${today.sentencesDone}</b><span>今日刷句</span></div>
-        <div class="gc-sum-item"><b data-gc-sum="total">${today.totalWords}</b><span>全量词数</span></div>
+        <div class="gc-sum-item"><b data-gc-sum="total">${today.totalWords}</b><span>今日遇到词</span></div>
+        <div class="gc-sum-item"><b data-gc-sum="conquered">${conquered}</b><span>今天攻下</span></div>
+        <div class="gc-sum-item"><b data-gc-sum="due-tomorrow" data-gc-sum-tomorrow>${tomorrowDue}</b><span>明天复习</span></div>
         <div class="gc-sum-item"><b data-gc-sum="tested">${today.screenTestedCount}</b><span>实测数</span></div>
         <div class="gc-sum-item"><b data-gc-sum="skipped">${today.skippedCount}</b><span>跳过数</span></div>
         <div class="gc-sum-item"><b data-gc-sum="low">${today.lowValueCount}</b><span>低价值数</span></div>
         <div class="gc-sum-item"><b data-gc-sum="excluded">${today.excludedCount}</b><span>已排除数</span></div>
-        <div class="gc-sum-item"><b data-gc-sum="due-tomorrow">${today.dueTomorrow}</b><span>明日到期</span></div>
       </div>
       <div class="gc-finish-breakdown" data-gc-breakdown>
-        <span>全量 ${today.totalWords} = 实测 <b data-gc-bd="tested">${today.screenTestedCount}</b> + 跳过 <b data-gc-bd="skipped">${today.skippedCount}</b> + 低价值 <b data-gc-bd="low">${today.lowValueCount}</b> + 已排除 <b data-gc-bd="excluded">${today.excludedCount}</b></span>
+        <span>今日遇到 ${today.totalWords} 词（含重复出现的同一词只计一次）= 实测 <b data-gc-bd="tested">${today.screenTestedCount}</b> + 跳过 <b data-gc-bd="skipped">${today.skippedCount}</b> + 低价值 <b data-gc-bd="low">${today.lowValueCount}</b> + 已排除 <b data-gc-bd="excluded">${today.excludedCount}</b></span>
         <span class="gc-breakdown-detail">实测构成：认识 <b data-gc-bd="known">${today.screenKnownCount}</b> · 不认识 <b data-gc-bd="unknown">${today.screenUnknownCount}</b></span>
         <span class="gc-breakdown-detail">跳过构成：${skipBreak}</span>
         ${skipIncompleteHtml}
@@ -1252,7 +1433,7 @@
   }
 
   function renderGongci(view) {
-    if (typeof dataReady === 'undefined' || !dataReady) { view.innerHTML = loadingHtml(); return; }
+    if (typeof dataReady === 'undefined' || !dataReady) { view.innerHTML = loadingHtml('gongci'); return; }
     if (!window.ShadowPlan || typeof window.ShadowPlan.gongciToday !== 'function' ||
         typeof window.ShadowPlan.gongciCheckWord !== 'function' || typeof window.ShadowPlan.gongciTiers !== 'function') {
       view.innerHTML = '<div class="st-empty-start"><h1>攻词模式还没加载完整</h1>'
@@ -1263,11 +1444,30 @@
       return;
     }
     const today = gcTodayInfo();
-    if (!today) { view.innerHTML = loadingHtml(); return; }
+    if (!today) { view.innerHTML = loadingHtml('gongci'); return; }
     if (today.paused) {
       gcAutoCancel(); gcScreenRevealCancel();
       view.innerHTML = `<div class="gc-page" data-gc-phase="paused">${gcHeaderHtml(today)}${gcPausedHtml(today)}</div>`;
       gcBindEvents(view, 'paused', today);
+      return;
+    }
+    /* 2026-12-18：进页先给确认屏，禁止进页即答题 / 方向键误触直接提交。今日无到期词时直接进正常态（空态/完成页）。 */
+    if (!_gcEntered && today.totalWords === 0 && gcDueCount(today) === 0) _gcEntered = true;
+    if (!_gcEntered) {
+      const dueN = gcDueCount(today);
+      const estM = gcEstMinutes(dueN);
+      const dueBreak = `待复习 ${today.reviewDue || 0} · 待测一测 ${(today.screenPending || []).length} · 待学 ${(today.learnQueue || []).length}`;
+      view.innerHTML = `<div class="gc-page" data-gc-phase="confirm">${gcHeaderHtml(today)}<section class="gc-card gc-center gc-confirm" data-gc-card="confirm">
+        <div class="gc-finish-badge" aria-hidden="true"><i class="ri-sword-line"></i></div>
+        <h2 class="gc-finish-title">开始今日攻词（共 ${dueN} 词）</h2>
+        <p class="gc-finish-sub">今天到期 ${dueN} 词，预计 ${estM} 分钟</p>
+        <p class="gc-hint-soft" data-gc-confirm-break>${esc(dueBreak)}</p>
+        <div class="gc-actions">
+          <button type="button" class="gc-primary" data-gc-start>开始今日攻词（共 ${dueN} 词）</button>
+          <button type="button" class="gc-ghost" data-gc-home>先回首页</button>
+        </div>
+      </section></div>`;
+      gcBindEvents(view, 'confirm', today);
       return;
     }
     if (_gc.screenReveal) {
@@ -1405,6 +1605,23 @@
         leech = !!(g && g.leech);
       }
     } catch (e) {}
+    if (phase === 'review') {
+      /* 「最近查过」队列：答对即从待复习里移除；答错顺延到明天（与攻词 1 天后复习一致） */
+      try {
+        const rq = lrwRead();
+        if (rq[word]) {
+          if (correct) delete rq[word];
+          else {
+            const d = new Date(); d.setDate(d.getDate() + 1);
+            rq[word] = Object.assign({}, rq[word], {
+              due: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'),
+              wrong: (rq[word].wrong || 0) + 1,
+            });
+          }
+          lrwWrite(rq);
+        }
+      } catch (e) {}
+    }
     if (phase === 'weekly' && correct) _gc.weeklyCorrect += 1;
     _gc.input = '';
     _gc.feedback = { ok: !!correct, word: word, question: q, phase: phase, leech: leech };
@@ -1986,8 +2203,10 @@
     const resumeBtn = view.querySelector('[data-gc-resume]');
     if (resumeBtn) resumeBtn.addEventListener('click', () => {
       try { if (typeof TASK !== 'undefined' && TASK.gongciResume) TASK.gongciResume(); } catch (e) {}
-      _gc.phase = 'auto'; gcRerender();
+      _gcEntered = true; _gc.phase = 'auto'; gcRerender();
     });
+    const startBtn = view.querySelector('[data-gc-start]');
+    if (startBtn) startBtn.addEventListener('click', () => { _gcEntered = true; _gc.phase = 'auto'; _gc.feedback = null; _gc.input = ''; gcRerender(); });
     const weeklyBtn = view.querySelector('[data-gc-weekly]');
     if (weeklyBtn) weeklyBtn.addEventListener('click', gcStartWeekly);
     const histBtn = view.querySelector('[data-gc-history]');
@@ -2019,6 +2238,12 @@
       const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
       const inField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
       const phaseAttr = page.getAttribute('data-gc-phase');
+      if (phaseAttr === 'confirm' && !inField) {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+          e.preventDefault(); e.stopPropagation();
+        }
+        return;
+      }
       if (_gc.screenReveal) {
         if (!inField && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar')) {
           e.preventDefault(); e.stopPropagation();
@@ -2060,7 +2285,7 @@
      所有数字从既有 ROOT2 state 派生（§9.4），不新增存储字段。
      2026-10-10 ② 下线：「单词掌握」块随词状态系统一起删 —— 词的账只看接触（单词本）。 */
   function renderStats(view) {
-    if (typeof dataReady === 'undefined' || !dataReady) { view.innerHTML = loadingHtml(); return; }
+    if (typeof dataReady === 'undefined' || !dataReady) { view.innerHTML = loadingHtml('stats'); return; }
     const hasPlan = !!(typeof TASK !== 'undefined' && TASK.hasPlan);
     if (!hasPlan) {
       // §5.2（2026-09-24 用户改口径）：一句话 + 一个按钮，点了打开「我的」浮窗；不内嵌计划表单。
@@ -2096,6 +2321,7 @@
           <div class="st-num" data-k="today-min"><b>${tp.minutes}</b><span>今日学习时长（分钟）</span></div>
           <div class="st-num" data-k="today-left"><b>${tp.left}</b><span>今天还剩句数</span></div>
         </div>
+        <p class="st-scope-note">口径：句数=今天接触过的不同句（去重）；时长=今天真实阅读用时（不足 1 分钟按 1 分钟计，读了几句就不会是 0）；「还剩」=今日计划已排句数−已读；首页横幅、章卡、阅读页与本页共用同一份派生。</p>
       </section>
       ${gcStatus && gcValues ? `<section class="st-block" data-block="gongci" aria-labelledby="stHGc" data-gc-status-total="${gcStatus.total}" data-gc-value-total="${gcValues.total}">
         <h2 id="stHGc">攻词：词的价值分档（产出 / 认读 / 低价值）</h2>
@@ -2143,14 +2369,14 @@
       <section class="st-block" data-block="listen" aria-labelledby="stH5">
         <h2 id="stH5">随身听</h2>
         <div class="st-nums" data-cols="3">
-          <div class="st-num" data-k="listen-sents"><b>${ls.sents}</b><span>累计收听句数</span></div>
+          <div class="st-num" data-k="listen-sents"><b>${ls.sents}</b><span>累计收听句数（含重复）</span></div>
           <div class="st-num" data-k="listen-min"><b>${ls.minutes}</b><span>累计收听时长（分钟）</span></div>
           <div class="st-num" data-k="listen-last"><b>${ls.lastAt ? rel(ls.lastAt) : '—'}</b><span>最近收听</span></div>
         </div>
         <ul class="st-listen-arts" aria-label="各篇收听情况">${SECTIONS.map((s, a) => {
           const n = ls.byArticle[a] || 0, at = ls.last[a] || 0;
           return `<li class="st-la" data-a="${a}"><span class="sla-t">《${esc(s.title)}》</span>
-            <span class="sla-n">收听 ${n} 句</span><span class="sla-at">${at ? rel(at) : '还没听过'}</span></li>`;
+            <span class="sla-n">累计收听 ${n} 句（含重复）</span><span class="sla-at">${at ? rel(at) : '还没听过'}</span></li>`;
         }).join('')}</ul>
         <button class="st-go" type="button" data-go="listen">去随身听</button>
       </section>
@@ -2177,7 +2403,7 @@
     keys.forEach((k) => {
       const d = daily[k] || {};
       const realDay = real[k];
-      minutes += (realDay != null && realDay > 0) ? Math.round(realDay / 60000) : (d.minutes || 0);
+      minutes += (realDay != null && realDay > 0) ? Math.max(1, Math.round(realDay / 60000)) : (d.minutes || 0);
       acts += (d.sentDone || 0) + (d.quizDone || 0);
     });
     const ts = (typeof TASK !== 'undefined' && TASK.todayStats) ? TASK.todayStats() : { streak: 0 };
@@ -2210,7 +2436,13 @@
     for (let k = 13; k >= 0; k--) {
       const key = window.ShadowPlan.dayKey(Date.now() - k * window.ShadowPlan.DAY_MS, b);
       const d = daily[key] || {};
-      out.push({ key: key, sentDone: d.sentDone || 0, quizDone: d.quizDone || 0, minutes: d.minutes || 0 });
+      let m = d.minutes || 0;
+      try {
+        const real = (typeof TASK !== 'undefined' && TASK.readMsByDay) ? TASK.readMsByDay() : {};
+        const rms = real[key] || 0;
+        if (rms > 0) m = Math.max(1, Math.round(rms / 60000));
+      } catch (e) {}
+      out.push({ key: key, sentDone: d.sentDone || 0, quizDone: d.quizDone || 0, minutes: m });
     }
     return out;
   }
@@ -2320,7 +2552,7 @@
     return (typeof volNo === 'function') ? volNo(a, pi) : 1;
   }
   function renderListen(view) {
-    if (typeof dataReady === 'undefined' || !dataReady) { view.innerHTML = loadingHtml(); return; }
+    if (typeof dataReady === 'undefined' || !dataReady) { view.innerHTML = loadingHtml('listen'); return; }
     const ctx = (typeof TASK !== 'undefined' && TASK.listenState) ? TASK.listenState() : null;
     const a = (ctx && ctx.a != null) ? ctx.a : listenDefaultArticle();
     if (typeof TASK !== 'undefined' && TASK.listenOpen) TASK.listenOpen(a);
@@ -2341,6 +2573,7 @@
             <button class="ls-next" type="button" aria-label="下一句" title="下一句"><span>下一句</span><i class="ri-play-fill" aria-hidden="true"></i></button>
             <button class="ls-src" type="button" aria-label="随身听范围" title="切换：全部文章 / 仅今日任务（循环）"><i class="ri-calendar-check-line" aria-hidden="true"></i><span>全部</span></button>
             <button class="ls-src ls-jump" type="button" aria-label="快速跳转" title="跳转到某篇某句（与任务模式同一弹窗）"><i class="ri-navigation-line" aria-hidden="true"></i><span>跳转</span></button>
+            <button class="ls-src ls-speed" type="button" aria-label="播放语速" title="点击切换语速（0.8x / 1.0x / 1.2x / 1.5x / 2.0x）"><i class="ri-speed-line" aria-hidden="true"></i><span class="ls-speed-t">1.0×</span></button>
           </div>
           <input class="ls-seek" type="range" min="1" max="1" value="1" step="1" aria-label="句级位置条">
           <!-- 信息行 = 第二个快速跳转入口（2026-10-12 用户：这一块也要能跳「某章某句」）：
@@ -2405,6 +2638,8 @@
       play.setAttribute('aria-label', ctx.playing ? '暂停' : '播放');
     }
     // 句级 ◀/▶ 的禁用态：与主站播放条一致（首句 ◀ 禁用 / 末句 ▶ 禁用；未起播 idx=-1 时 ◀ 禁用）
+    const rateEl = card.querySelector('.ls-speed-t');
+    if (rateEl) rateEl.textContent = (Math.round((Number(ctx.rate) || 1) * 10) / 10).toFixed(1) + '×';
     const prev = card.querySelector('.ls-prev'), next = card.querySelector('.ls-next');
     if (prev) prev.disabled = todayMode ? ctx.todayTotal <= 1 : at <= 0;
     if (next) next.disabled = todayMode ? ctx.todayTotal <= 1 : at >= total - 1;
@@ -2737,7 +2972,7 @@
           <div class="ls-controls" role="group" aria-label="登录">
             <button class="ls-play" type="button" id="lockLoginBtn"><i class="ri-login-box-line" aria-hidden="true"></i><span>去登录</span></button>
           </div>
-          <p class="ls-info">登录后解锁文章、数据与单词本；随身听全部文章无需登录可直接用</p>
+          <p class="ls-info">无需登录可直接用：随身听（全部文章）、攻词、词伙表、故事脉络。登录后可同步阅读进度、学习数据与单词本。</p>
         </div>
       </div>
     </div>`;
@@ -2804,6 +3039,64 @@
   function wordSlot(w, st) {
     return st && st.words ? (st.words[w] || null) : null;
   }
+  function wordZh(w) {
+    const v = (typeof VOCAB !== 'undefined' && VOCAB && VOCAB[w]) || {};
+    const m = String(v.m || '').replace(/^\s*[a-z]+\.\s*/i, '').trim();
+    return m ? m.split(/[；;]/)[0].trim() : '';
+  }
+  let _wq = '', _wCh = 'all', _wStatus = 'all', _wSort = 'default';
+  let _wordsFiltered = null, _wordsFilteredFor = null;
+  function wordChapters(w) {
+    const out = [];
+    try {
+      const cs = (typeof CHAPTERS !== 'undefined' && Array.isArray(CHAPTERS)) ? CHAPTERS : [];
+      cs.forEach((c, i) => { if (c && Array.isArray(c.words) && c.words.indexOf(w) >= 0) out.push(i); });
+    } catch (e) {}
+    return out;
+  }
+  function filteredWords(st) {
+    const q = _wq.trim();
+    const matcher = (typeof window.searchMatch === 'function') ? window.searchMatch : null;
+    let list = wordIndexOrder().slice();
+    if (_wCh !== 'all') {
+      const ci = Number(_wCh);
+      list = list.filter((w) => wordChapters(w).indexOf(ci) >= 0);
+    }
+    if (_wStatus !== 'all') {
+      list = list.filter((w) => {
+        const slot = wordSlot(w, st);
+        const reps = slot ? (slot.reps || 0) : 0;
+        if (_wStatus === 'seen') return !!slot && reps > 0;
+        if (_wStatus === 'unseen') return !slot || reps === 0;
+        if (_wStatus === 'mastered') return reps >= 12;
+        return true;
+      });
+    }
+    if (q) {
+      const ql = q.toLowerCase();
+      list = list.filter((w) => {
+        const v = (typeof VOCAB !== 'undefined' && VOCAB && VOCAB[w]) || {};
+        const found = matcher ? matcher(q, [w, v.m, v.note, v.ex, v.exZh]) : (w.indexOf(ql) >= 0 || String(v.m || '').indexOf(q) >= 0);
+        /* 查中文「马车」→ 同义/近义词（wagon / carriage / cart）也能被搜到：命中释义后附带词条关联 */
+        return found;
+      });
+    }
+    if (_wSort === 'reps') {
+      list.sort((a, b) => {
+        const ra = (wordSlot(a, st) && wordSlot(a, st).reps) || 0;
+        const rb = (wordSlot(b, st) && wordSlot(b, st).reps) || 0;
+        return (rb - ra) || (a < b ? -1 : a > b ? 1 : 0);
+      });
+    } else if (_wSort === 'recent') {
+      list.sort((a, b) => {
+        const aa = (wordSlot(a, st) && wordSlot(a, st).lastContactAt) || 0;
+        const bb = (wordSlot(b, st) && wordSlot(b, st).lastContactAt) || 0;
+        return (bb - aa) || (a < b ? -1 : a > b ? 1 : 0);
+      });
+    }
+    _wordsFiltered = list;
+    return list;
+  }
   function rowHtml(w, st) {
     const e = wordIndex()[w];
     const pos = sentPos(e.sents[0]);
@@ -2812,30 +3105,108 @@
     const pill = s ? `接触 ${s.reps || 0} 次` : '还没见过';
     const relt = (s && s.lastContactAt) ? rel(s.lastContactAt) : '还没学过';
     /* 2026-10-17 用户「卡片等高、排版简约」：原来三条信息压成两行——时间并进 meta 行，
-       行高固定 66，整页卡片一样高。 */
+       行高固定 66，整页卡片一样高。2026-12-18：补中文释义。 */
     const meta = `${esc(SECTIONS[a].title)} · 第 ${volNo(a, pos.pi)} 卷 · 出现 ${e.count} 次 · ${relt}`;
+    const zh = wordZh(w);
     return `<li class="wb-item">
       <button class="wb-row" type="button" data-w="${esc(w)}" aria-expanded="false">
-        <span class="wr-head"><span class="wr-word">${esc(w)}</span><span class="wr-pill">${pill}</span></span>
+        <span class="wr-head"><span class="wr-word">${esc(w)}</span><span class="wr-zh">${esc(zh)}</span><span class="wr-pill">${pill}</span></span>
         <span class="wr-meta">${meta}</span>
       </button>
     </li>`;
   }
-  function renderWords(view) {
-    if (typeof dataReady === 'undefined' || !dataReady) { view.innerHTML = loadingHtml(); return; }
+  function paintWordsList() {
+    const view = document.querySelector('.words-page');
+    if (!view) return;
     const st = (typeof TASK !== 'undefined' && TASK.state) ? TASK.state() : null;
-    const list = wordIndexOrder();
+    const all = wordIndexOrder();
+    const list = filteredWords(st);
     const shown = Math.min(_wordsShown, list.length);
-    const rows = list.slice(0, shown).map((w) => rowHtml(w, st)).join('');
-    const more = shown < list.length
-      ? `<button class="wb-more" type="button">加载更多（还剩 ${list.length - shown} 个）</button>` : '';
+    const listEl = view.querySelector('.wb-list');
+    if (listEl) listEl.innerHTML = list.slice(0, shown).map((w) => rowHtml(w, st)).join('')
+      || '<li class="wb-empty wq-empty">没有匹配的词<div class="wq-empty-btns"><button type="button" class="wb-clear">清除搜索/筛选</button></div></li>';
+    const clearBtn = view.querySelector('.wb-clear');
+    if (clearBtn) clearBtn.onclick = () => {
+      _wq = ''; _wCh = 'all'; _wStatus = 'all'; _wSort = 'default'; _wordsShown = W_BATCH;
+      const si = document.getElementById('wSearch'); if (si) si.value = '';
+      const c = document.getElementById('wCh'); if (c) c.value = 'all';
+      const stl = document.getElementById('wSt'); if (stl) stl.value = 'all';
+      const so = document.getElementById('wSort'); if (so) so.value = 'default';
+      paintWordsList();
+    };
+    const oldMore = view.querySelector('.wb-more');
+    if (oldMore) oldMore.remove();
+    if (shown < list.length) {
+      const btn = document.createElement('button');
+      btn.className = 'wb-more'; btn.type = 'button';
+      btn.textContent = `加载更多（还剩 ${list.length - shown} 个）`;
+      view.insertBefore(btn, view.querySelector('.wb-foot'));
+    }
+    const cnt = document.getElementById('wbCount');
+    if (cnt) {
+      const seenN = all.filter((w) => { const sl = wordSlot(w, st); return sl && (sl.reps || 0) > 0; }).length;
+      const filtered = (_wq.trim() || _wCh !== 'all' || _wStatus !== 'all') ? `筛选出 ${list.length} 个 · ` : '';
+      cnt.textContent = `${filtered}共 ${all.length} 个唯一目标词 · 已接触 ${seenN} 个`;
+    }
+    const rw = document.getElementById('wRecent');
+    if (rw && typeof window.recentChipsHtml === 'function') rw.innerHTML = window.recentChipsHtml();
+    const rwChips = view.querySelectorAll('#wRecent .recent-chip');
+    rwChips.forEach((ch) => { ch.addEventListener('click', () => {
+      const w = ch.getAttribute('data-recent') || '';
+      _wq = w; _wordsShown = W_BATCH;
+      const si = document.getElementById('wSearch'); if (si) si.value = w;
+      paintWordsList();
+    }); });
+  }
+  function renderWords(view) {
+    if (typeof dataReady === 'undefined' || !dataReady) { view.innerHTML = loadingHtml('words'); return; }
+    const st = (typeof TASK !== 'undefined' && TASK.state) ? TASK.state() : null;
+    const chapters = (typeof CHAPTERS !== 'undefined' && Array.isArray(CHAPTERS)) ? CHAPTERS : [];
+    const chOpts = '<option value="all">全部章节</option>' + chapters.map((c, i) => `<option value="${i}">${esc(c.title || c.name || '')}</option>`).join('');
     view.innerHTML = `<div class="words-page">
       <h1 class="pg-title">单词本</h1>
-      <p class="wb-hint">共 ${list.length} 个词 · 点词行看原文语境</p>
-      <ul class="wb-list" aria-label="单词列表">${rows}</ul>
-      ${more}
-      <p class="wb-hint">这里不是背单词的入口，是查「我到底会没会」的地方。</p>
+      <p class="wb-hint wb-scope">我的接触记录：与词库「全部词库」是同一批词（同一份目标词表）。词库=课文词表，单词本=我的接触记录（见过几次、最近什么时候）；搜索支持英文、中文、部分拼写与模糊匹配。</p>
+      <div class="wb-tools">
+        <input class="cl-search wb-search" id="wSearch" type="search" enterkeyhint="search" placeholder="搜英文或中文，如 马车 / wag / 污染" aria-label="搜索单词本" autocomplete="off" value="${esc(_wq)}">
+        <div class="wb-filters">
+          <span class="wb-sel-wrap"><select id="wCh" class="wb-sel" aria-label="按章节筛选">${chOpts}</select></span>
+          <span class="wb-sel-wrap"><select id="wSt" class="wb-sel" aria-label="按接触状态筛选">
+            <option value="all">全部状态</option><option value="seen">已接触</option><option value="unseen">未接触</option><option value="mastered">已进保温</option>
+          </select></span>
+          <span class="wb-sel-wrap"><select id="wSort" class="wb-sel" aria-label="排序">
+            <option value="default">按出现顺序</option><option value="reps">按接触次数（多→少）</option><option value="recent">按最近接触（新→旧）</option>
+          </select></span>
+        </div>
+      </div>
+      <div id="wRecent" class="recent-wrap"></div>
+      <p class="wb-hint" id="wbCount"></p>
+      <ul class="wb-list" aria-label="单词列表"></ul>
+      <p class="wb-foot wb-hint">点词行看原文语境、去原文定位，也能把词加入复习或标记已掌握。这里不是背单词的入口，是查「我到底会没会」的地方。</p>
     </div>`;
+    const chSel = document.getElementById('wCh'); if (chSel) chSel.value = _wCh;
+    const stSel = document.getElementById('wSt'); if (stSel) stSel.value = _wStatus;
+    const soSel = document.getElementById('wSort'); if (soSel) soSel.value = _wSort;
+    let t = null;
+    const si = document.getElementById('wSearch');
+    if (si) si.addEventListener('input', (e) => {
+      const v = e.target.value;
+      clearTimeout(t);
+      t = setTimeout(() => {
+        _wq = v; _wordsShown = W_BATCH;
+        try {
+          if (v.trim() && typeof window.recentRecord === 'function') {
+            const stNow = (typeof TASK !== 'undefined' && TASK.state) ? TASK.state() : null;
+            const hits = filteredWords(stNow);
+            if (hits.length && hits.length <= 3) hits.forEach((w) => window.recentRecord(w, 'words-search'));
+          }
+        } catch (er) {}
+        paintWordsList();
+      }, 120);
+    });
+    if (chSel) chSel.addEventListener('change', () => { _wCh = chSel.value; _wordsShown = W_BATCH; paintWordsList(); });
+    if (stSel) stSel.addEventListener('change', () => { _wStatus = stSel.value; _wordsShown = W_BATCH; paintWordsList(); });
+    if (soSel) soSel.addEventListener('change', () => { _wSort = soSel.value; _wordsShown = W_BATCH; paintWordsList(); });
+    paintWordsList();
   }
   /* 2026-10-15 性能：「加载更多」只追加新一批。原来走 window.APP3.route() 整页重渲 ——
      每点一次都把已渲染的几百行重新 map 一遍（O(n²)，点到最后一次要重建 3000+ 行）。
@@ -2843,7 +3214,7 @@
   function appendWordsBatch(btn) {
     const listEl = document.querySelector('.words-page .wb-list');
     const st = (typeof TASK !== 'undefined' && TASK.state) ? TASK.state() : null;
-    const all = wordIndexOrder();
+    const all = (typeof filteredWords === 'function' ? filteredWords(st) : null) || wordIndexOrder();
     const prev = Math.min(_wordsShown, all.length);
     _wordsShown = Math.min(_wordsShown + W_BATCH, all.length);
     if (listEl) listEl.insertAdjacentHTML('beforeend', all.slice(prev, _wordsShown).map((w) => rowHtml(w, st)).join(''));
@@ -2885,8 +3256,24 @@
       if (c0) c0.textContent = '加载中…';
       return;
     }
-    const q = _clQ.trim().toLowerCase();
-    const list = q ? all.filter((r) => (r.e + ' ' + r.z + ' ' + (r.w || []).join(' ')).toLowerCase().includes(q)) : all;
+    const q = _clQ.trim();
+    const ql = q.toLowerCase();
+    const matcher = (typeof window.searchMatch === 'function') ? window.searchMatch : null;
+    const list = q ? all.filter((r) => {
+      const fields = [r.e, r.z, (r.w || []).join(' ')];
+      return matcher ? matcher(q, fields) : fields.join(' ').toLowerCase().includes(ql);
+    }) : all;
+    if (q && list.length && list.length <= 5) {
+      try {
+        if (typeof window.recentRecord === 'function') {
+          const seenC = {};
+          list.forEach((r) => {
+            const fw = (r.w && r.w[0]) ? String(r.w[0]).trim().toLowerCase() : '';
+            if (fw && !seenC[fw] && (typeof VOCAB === 'undefined' || !VOCAB || VOCAB[fw])) { seenC[fw] = 1; window.recentRecord(fw, 'collocations-search'); }
+          });
+        }
+      } catch (er) {}
+    }
     ul.innerHTML = clListHtml(list);
     const more = document.getElementById('clMore');
     if (more) {
@@ -2908,6 +3295,16 @@
       jump.hidden = !usable;
       if (usable) jump.textContent = `跳到未覆盖（${all.length - firstOff} 条）`;
     }
+    const rw = document.getElementById('clRecent');
+    if (rw && typeof window.recentChipsHtml === 'function') {
+      rw.innerHTML = window.recentChipsHtml();
+      rw.querySelectorAll('.recent-chip').forEach((ch) => { ch.onclick = () => {
+        const w = ch.getAttribute('data-recent') || '';
+        const inp = document.getElementById('clSearch');
+        if (inp) inp.value = w;
+        _clQ = w; _clShown = CL_BATCH; paintCollocList();
+      }; });
+    }
   }
   function renderCollocations(view) {
     view.innerHTML = `<div class="words-page cl-page">
@@ -2917,13 +3314,36 @@
         <button class="cl-jump" id="clJump" type="button" hidden></button>
       </div>
       <input class="cl-search" id="clSearch" type="search" enterkeyhint="search"
-        placeholder="搜英文或中文，如 pollution / 污染" aria-label="搜索词伙" autocomplete="off">
+        placeholder="搜英文或中文，如 pollution / 污染" aria-label="搜索词伙" autocomplete="off" value="${esc(_clQ)}">
+      <p class="wb-hint cl-scope">词伙表=全书搭配词典（与词库、单词本同一套搜索：英文 / 中文 / 部分拼写 / 模糊匹配）；点卡片朗读词伙（与词库卡片点按朗读一致），Esc 清空搜索。</p>
+      <div id="clRecent" class="recent-wrap"></div>
       <ul class="wb-list" id="clList" aria-label="词伙列表"></ul>
       <button class="wb-more" id="clMore" type="button" hidden>加载更多</button>
       <p class="wb-hint">全部取自《顾家北手把手教你雅思词伙》3.0；置灰的是书里有、六篇课文没用到的搭配。</p>
     </div>`;
-    document.getElementById('clSearch').addEventListener('input', (e) => {
-      _clQ = e.target.value; _clShown = CL_BATCH; paintCollocList();
+    const clInp = document.getElementById('clSearch');
+    clInp.addEventListener('input', (e) => {
+      _clQ = e.target.value; _clShown = CL_BATCH;
+      paintCollocList();
+    });
+    clInp.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation();
+        clInp.value = ''; _clQ = ''; _clShown = CL_BATCH; paintCollocList();
+      }
+    });
+    const clListEl = document.getElementById('clList');
+    if (clListEl) clListEl.addEventListener('click', (e) => {
+      const row = e.target.closest('.cl-row');
+      if (!row) return;
+      const en = row.querySelector('.cl-en');
+      const txt = en ? en.textContent : '';
+      if (txt && typeof speakAside === 'function') { try { speakAside(txt); } catch (er) {} }
+      const wEl = row.querySelector('.cl-w');
+      if (wEl) {
+        const firstW = String(wEl.textContent || '').split('/')[0].trim();
+        if (firstW) { try { if (typeof window.recentRecord === 'function') window.recentRecord(firstW, 'collocations'); } catch (er) {} }
+      }
     });
     document.getElementById('clMore').addEventListener('click', () => {
       _clShown += CL_BATCH; paintCollocList();
@@ -2964,11 +3384,14 @@
     const st = (typeof TASK !== 'undefined' && TASK.state) ? TASK.state() : null;
     const s = wordSlot(w, st);
     const v = (typeof VOCAB !== 'undefined' && VOCAB[w]) || {};
-    const p = String(v.p || v.us || v.uk || '').replace(/^\//, '').replace(/\/$/, '');
+    let p = '';
+    try { if (typeof window.accentPhon === 'function') p = window.accentPhon(v); } catch (er) {}
+    if (!p) p = String(v.p || v.us || v.uk || '').replace(/^\//, '').replace(/\/$/, '');
     const gi0 = e ? e.sents[0] : 0;
     const pos0 = sentPos(gi0);
     const a0 = pos0.a;
     const raw0 = (SECTIONS[a0] && SECTIONS[a0].paragraphs[pos0.pi] && SECTIONS[a0].paragraphs[pos0.pi][pos0.ti]) || '';
+    const accName = (typeof window.accentName === 'function') ? window.accentName() : '美式';
     /* 学习状态只剩接触账（2026-10-10 ② 下线「连状态系统一起删」）：接触几次 · 进没进保温 ·
        最近一次什么时候。原四步进度条与状态胶囊随五态模型退役。 */
     const baowen = !!s && (s.reps || 0) >= (window.ShadowPlan && ShadowPlan.MASTER_REPS || 12);
@@ -2979,18 +3402,87 @@
         <p class="wd-ex">${esc(v.ex)}</p>${v.exZh ? `<p class="wd-exzh">${esc(v.exZh)}</p>` : ''}</div>` : '';
     return `<div class="wb-detail" role="region" aria-label="${esc(w)} 详情">
       <div class="wd-top"><span class="wd-word">${esc(w)}</span>
-        <button class="wd-relearn" type="button" data-relearn="${esc(w)}">重学</button></div>
-      ${p ? `<div class="wd-phon">/${esc(p)}/</div>` : ''}
+        <button class="wd-relearn" type="button" data-relearn="${esc(w)}">${s ? '重学' : '学这个词'}</button></div>
+      ${p ? `<div class="wd-phon">${p.startsWith('/') ? esc(p) : '/' + esc(p) + '/'} <small class="wd-acc">${esc(accName)}音标</small></div>` : ''}
       <div class="wd-mean">${esc(v.m || '（词库中无此词条）')}</div>
       <div class="wd-block"><h2>📖 原文语境</h2>
         <p class="wd-ctx">${sentenceHtml(raw0, w)}</p>
         <p class="wd-src">—— 《${esc(SECTIONS[a0].title)}》第 ${volNo(a0, pos0.pi)} 卷 · 第 ${sentNoInVol(a0, pos0.pi, pos0.ti)} 句</p>
-        <button class="wd-play" type="button" data-a="${a0}" data-gi="${gi0}">▶ 播放这句</button></div>
+        <div class="wd-actions">
+          <button class="wd-play" type="button" data-a="${a0}" data-gi="${gi0}">▶ 播放这句</button>
+          <button class="wd-locate" type="button" data-locate-word="${esc(w)}" title="跳到该词首次出现的原句并高亮">去原文定位</button>
+          <button class="wd-review-add" type="button" data-review-add="${esc(w)}" title="把这个词加入今天的攻词复习队列">加入复习</button>
+          <button class="wd-mastered" type="button" data-word-mastered="${esc(w)}" title="标记已掌握，不再出现在攻词复习队列">已掌握，不再出现</button>
+        </div></div>
       ${ex}
       <div class="wd-block"><h2>学习状态</h2>
         <p class="wd-stat">${stat}</p></div>
     </div>`;
   }
+  /* 单词本详情「去原文定位」：先进该篇正文（任务模式）并滚动到词句，再给顶部返回条。 */
+  function locateFromWords(w) {
+    w = String(w || '').toLowerCase().trim();
+    if (!w) return;
+    const e = wordIndex()[w];
+    if (!e || !e.sents.length) {
+      if (typeof showAbToast === 'function') showAbToast('没有在正文里找到「' + w + '」');
+      return;
+    }
+    const gi = e.sents[0];
+    const pos = sentPos(gi);
+    const a = pos.a;
+    const ret = { hash: location.hash || '#/words', y: (window.scrollY || 0), word: w };
+    let before = 0;
+    for (let i = 0; i < a; i++) { const ps = SECTIONS[i].paragraphs || []; for (let pp = 0; pp < ps.length; pp++) before += ps[pp].length; }
+    const localNo = gi - before + 1;
+    const title = (SECTIONS[a] && SECTIONS[a].title) || '';
+    try { if (typeof window.recentRecord === 'function') window.recentRecord(w, 'words-locate'); } catch (er) {}
+    let opened = false;
+    try { opened = !!(window.TASK && typeof TASK.gcJump === 'function' && TASK.gcJump(w, gi)); } catch (er) {}
+    if (!opened) {
+      try {
+        if (window.showLocateBar) {
+          window.showLocateBar('<span>没能跳到「' + esc(w) + '」所在句子</span><button type="button" id="locGoCh">去《' + esc(title) + '》</button>');
+          const b = document.getElementById('locGoCh');
+          if (b) b.onclick = () => { try { if (window.TASK && TASK.openArticle) TASK.openArticle(a); } catch (e2) {} if (window.hideLocateBar) window.hideLocateBar(); };
+        } else if (typeof showAbToast === 'function') showAbToast('没能跳到「' + w + '」所在句子，请从首页进入文章后再试');
+      } catch (er) {}
+      return;
+    }
+    setTimeout(() => {
+      try {
+        const el = document.querySelector('#art .w[data-w="' + w + '"]');
+        if (el) {
+          el.classList.add('loc-hit');
+          const sent = el.closest('.sent');
+          if (sent) sent.classList.add('loc-hit-sent');
+          try { el.scrollIntoView({ block: 'center', behavior: 'auto' }); } catch (er) {}
+          setTimeout(() => { try { el.classList.remove('loc-hit'); if (sent) sent.classList.remove('loc-hit-sent'); } catch (er) {} }, 2000);
+        }
+      } catch (er) {}
+      try {
+        if (window.showLocateBar) {
+          const bar = window.showLocateBar('<span>已定位到《' + esc(title) + '》第 ' + localNo + ' 句</span><button type="button" id="locReturnBtn">返回刚才位置</button>', 12000);
+          const rb = bar.querySelector('#locReturnBtn');
+          if (rb) rb.onclick = () => {
+            try { if (window.hideLocateBar) window.hideLocateBar(); } catch (er) {}
+            try { if (window.TASK && TASK.exitTaskMode) TASK.exitTaskMode(); } catch (er) {}
+            const back = () => {
+              try {
+                if (ret.hash && location.hash !== ret.hash) location.hash = ret.hash;
+                window.scrollTo(0, ret.y || 0);
+                const row = document.querySelector('.wb-row[data-w="' + w + '"]');
+                if (row && row.getAttribute('aria-expanded') !== 'true') { try { toggleWordRow(row); } catch (er) {} }
+                window.scrollTo(0, ret.y || 0);
+              } catch (er) {}
+            };
+            requestAnimationFrame(() => { back(); requestAnimationFrame(back); });
+          };
+        }
+      } catch (er) {}
+    }, 260);
+  }
+
   function toggleWordRow(row) {
     const item = row.closest('.wb-item');
     if (!item) return;
@@ -3198,6 +3690,7 @@
         <span class="mp-avatar" aria-hidden="true">${esc(initial)}</span>
         <div class="mp-id"><div class="mp-name">${esc(acc.logged ? acc.nickname : '未登录')}</div>
           <div class="mp-sub">${esc(acc.logged ? acc.mail : '登录后跨设备同步')}</div></div>
+        <button class="mp-close" type="button" data-me-close aria-label="关闭我的" title="关闭（Esc）">关闭</button>
       </div>
       <button class="mp-cta" type="button" data-me-cta>${hasPlan ? `继续学《${esc(title)}》` : '设置学习计划'}</button>
       <div class="mp-card">
@@ -3229,14 +3722,17 @@
             <button class="mode-opt${si.manual ? ' on' : ''}" type="button" data-me-mode="brush" role="radio" aria-checked="${!!si.manual}">刷句模式</button>
           </div></div>
         <div class="mp-row"><span class="mp-label">今天起点</span>
-          <button class="ps-opt" type="button" data-me-start aria-label="设置今天任务从哪开始">${esc(si.text)}</button></div>
-        <div class="mp-row"><button class="link-danger" type="button" data-me-reset-plan aria-label="重置学习计划，只重设计划、保留进度">重置学习计划</button></div>` : ''}
+          <button class="ps-opt" type="button" data-me-start aria-label="设置今天任务从哪开始">${esc(si.text)}</button></div>` : ''}
         <div class="mp-row"><span class="mp-label">数据</span><div class="ps-opts">
           <button class="ps-opt" data-me-export>导出备份</button>
           <button class="ps-opt" data-me-import>导入恢复</button></div></div>
         <div class="mp-row"><span class="mp-label">故事脉络</span>
           <button class="ps-opt" type="button" data-me-story aria-label="查看六篇故事脉络">查看</button></div>
       </div>
+      ${cfg ? `<div class="mp-danger" aria-label="危险操作区">
+        <div class="mp-danger-t">危险操作（与上面的每日目标分开，点之前会二次确认）</div>
+        <button class="link-danger" type="button" data-me-reset-plan aria-label="重置学习计划，只重设计划、保留进度">重置学习计划（只重设计划、保留进度）</button>
+      </div>` : ''}
       <div class="mp-foot">${acc.logged
         ? `<button class="mp-logout" type="button" data-me-logout>退出登录</button>`
         : `<button class="mp-login-btn" type="button" data-me-login-btn>去登录</button>`}</div>
@@ -3450,13 +3946,16 @@
     if (!root || root._meWired) return;
     root._meWired = true;
     root.addEventListener('click', (e) => {
-      const t = e.target.closest('[data-me-cta],[data-me-theme],[data-me-start],[data-me-mode],[data-me-reset-plan],[data-me-export],[data-me-import],[data-me-story],[data-me-login-btn],[data-me-logout]');
+      const t = e.target.closest('[data-me-cta],[data-me-theme],[data-me-start],[data-me-mode],[data-me-reset-plan],[data-me-export],[data-me-import],[data-me-story],[data-me-login-btn],[data-me-logout],[data-me-close]');
       if (!t) return;
       // 有些按钮点完会重渲宿主（重置/退出）—— 重渲会把 e.target 从 DOM 摘下来，
       // 事件继续冒泡到 document 的「点外面收掉」监听时，target 已不在宿主里，会被误判成点外面。
       // 所以这里先 stopPropagation，别让 document 那道再看到它。
       e.stopPropagation();
-      if (t.hasAttribute('data-me-cta')) {
+      if (t.hasAttribute('data-me-close')) {
+        try { closeMePop(); } catch (err) {}
+        if (meIsMobile() && cur === 'me') location.hash = '#/home';
+      } else if (t.hasAttribute('data-me-cta')) {
         meDepart();
         if (typeof TASK !== 'undefined' && TASK.hasPlan) { const n = resumeTarget(); openArticle(n >= 0 ? n : 0); }
         else openSetup();
@@ -3506,6 +4005,21 @@
     updateMeCard();
     if (!meIsMobile() && cur === 'me') location.hash = '#/home';   // 桌面档没有这一页：退回首页
   });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    try {
+      if (e.target && e.target.closest && e.target.closest('input,textarea,[contenteditable="true"],#q,#wSearch,#clSearch,#jumpQ')) return;
+      const modal = document.getElementById('loginModal');
+      if (modal && !modal.hidden) return;
+      const sp = document.getElementById('startPickPop');
+      if (sp && !sp.hidden) return;
+      const vp = document.getElementById('voicePop');
+      if (vp && !vp.hidden) return;
+      const pop = document.getElementById('mePop');
+      if (pop && !pop.hidden) { e.preventDefault(); closeMePop(); return; }
+      if (meIsMobile() && cur === 'me') { e.preventDefault(); location.hash = '#/home'; }
+    } catch (err) {}
+  }, true);
   wireMeHost(document.getElementById('mePop'));
   wireLoginModal();
   updateMeCard();

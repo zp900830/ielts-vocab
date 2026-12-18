@@ -65,7 +65,7 @@ test('未登录点文章卡：不进任务模式，弹统一登录弹窗', async
   await page.locator('.art-card').first().click();
   await expect(page.locator('body'), '未登录不许进任务模式').not.toHaveClass(/task-mode/);
   await expect(page.locator('#loginModal'), '应弹出统一登录弹窗').toBeVisible();
-  await expect(page.locator('#loginWhy'), '弹窗里要写清为什么被拦').toContainText('登录后才能');
+  await expect(page.locator('#loginWhy'), '弹窗里要写清为什么被拦').toContainText('这篇精读与今日任务需要登录');
 });
 
 test('未登录直进数据/单词本：锁定页 + 去登录按钮', async ({ page }) => {
