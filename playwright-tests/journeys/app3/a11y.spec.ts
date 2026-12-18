@@ -233,6 +233,7 @@ test.describe('3.0 无障碍（axe，WCAG A/AA）', () => {
     await bootHome(page);
     await page.evaluate(() => { TASK.readDone(0); });
     await page.goto(`${rootUrl}/index.html#/gongci`);
+    if (await page.locator('[data-gc-start]').count()) await page.locator('[data-gc-start]').click();
     await expect(page.locator('.gc-page')).toHaveAttribute('data-gc-phase', 'screen');
     await lightAndDark(page, '攻词页·测一测');
   });

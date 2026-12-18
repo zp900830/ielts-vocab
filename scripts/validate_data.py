@@ -12,7 +12,7 @@ from check_compare_draft import sec_variants   # 课文标记的拆法也只有�
 
 # 主站（3.0，2026-10-08 起即根站点）原先完全没有版本戳，改课文后 iOS Safari 会按 Last-Modified 命中旧缓存，
 # 出现 sections.json 是新的、vocab.json 是旧的 → 句序与词表错位。
-SHADOW_VER_FILES = ['data/sections.json', 'data/vocab.json', 'data/chapters.json', 'data/collocations.json', 'data/word-tiers.json']
+SHADOW_VER_FILES = ['data/sections.json', 'data/vocab.json', 'data/chapters.json', 'data/collocations.json', 'data/word-tiers.json', 'data/context-senses.json']
 
 def digest(rels):
     h = hashlib.sha256()
@@ -403,6 +403,18 @@ def main():
         print('\n待修告警（不阻断）:')
         for w in warnings:
             print(' -', w)
+
+    # 10. 内容一致性校验（辨析卡 scene 与章节、攻词语境义/干扰项、旧话术黑名单）
+    try:
+        import subprocess as _sp
+        _r = _sp.run([sys.executable, str(ROOT / 'scripts' / 'validate_consistency.py')], capture_output=True, text=True, timeout=120)
+        _out = ((_r.stdout or '') + (chr(10) + _r.stderr if _r.stderr else '')).strip()
+        if _r.returncode != 0:
+            errors.append('内容一致性校验失败（scripts/validate_consistency.py）: ' + _out.replace(chr(10), ' | '))
+        elif _out:
+            print(_out.splitlines()[-1] if _out.splitlines() else _out)
+    except Exception as _e:
+        errors.append(f'内容一致性校验无法执行: {_e}')
 
     if errors:
         print('\nValidation FAILED:')

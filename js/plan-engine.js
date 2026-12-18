@@ -1284,6 +1284,18 @@
     const reviewAllow = Math.max(0, GC_REVIEW_CAP - reviewDone);
     const dueAvailable = dueAll.filter(function (w) { return !reviewed[w] && !reviewSkip[w]; });
     const reviewQueue = dueAvailable.slice(0, reviewAllow);
+    /* 「最近查过」自动加入次日复习队列（2026-12-18）：查词记录到期的词不是 SRS 到期词，
+       直接追加在今日复习队列之后（已排除 / 低价值 / 今天已复习或已跳过的不重复进）。 */
+    const extraReviewWords = [];
+    if (Array.isArray(o.extraReview)) {
+      o.extraReview.forEach(function (raw) {
+        const w = String(raw == null ? '' : raw).trim().toLowerCase();
+        if (!w || isExcluded(w) || isLow(w) || reviewed[w] || reviewSkip[w]) return;
+        if (reviewQueue.indexOf(w) >= 0 || extraReviewWords.indexOf(w) >= 0) return;
+        extraReviewWords.push(w);
+      });
+      extraReviewWords.forEach(function (w) { reviewQueue.push(w); });
+    }
     const dueDeferredList = dueAvailable.slice(reviewAllow);
     const dueDeferredSet = {};
     dueDeferredList.forEach(function (w) { dueDeferredSet[w] = 1; });
@@ -1493,6 +1505,7 @@
       reviewDoneWords: reviewDoneWords,
       reviewTotal: reviewTotal,
       reviewDeferred: reviewDeferred,
+      lookupReviewWords: extraReviewWords,
       reviewDeferredWords: dueDeferredList,
       reviewSkipped: reviewSkippedAll,
       reviewSkippedCount: reviewSkippedAll.length,
@@ -1581,6 +1594,18 @@
     for (let i = 0; i < ea.length; i++) if (eb.indexOf(ea[i]) >= 0) return true;
     return false;
   }
+  /* 更严格的「同义/重复」判定：只在整串包含或共享 ≥2 个汉字时算重复（用于干扰项之间去重，
+     避免「发动机 / 涡轮机」共享一个「机」就被当成重复项丢掉） */
+  function gcStrongOverlap(a, b) {
+    const na = String(a || '').replace(/[\s，,。.;；、（）()【】\[\]「」"“”]/g, '');
+    const nb = String(b || '').replace(/[\s，,。.;；、（）()【】\[\]「」"“”]/g, '');
+    if (!na || !nb) return false;
+    if (na === nb || (na.length >= 2 && nb.indexOf(na) >= 0) || (nb.length >= 2 && na.indexOf(nb) >= 0)) return true;
+    const ca = gcCjkChars(na), cb = gcCjkChars(nb);
+    let shared = 0;
+    Object.keys(ca).forEach(function (k) { if (cb[k]) shared++; });
+    return shared >= 2;
+  }
   function gcSynonymsFromNote(note) {
     const s = String(note || '');
     const out = [];
@@ -1623,7 +1648,18 @@
       score += bg;
       if (score > bestScore) { bestScore = score; bestIdx = i; }
     });
-    const correctSense = senses[bestIdx];
+    let correctSense = senses[bestIdx];
+    /* 课文语境义优先（2026-12-18）：调用方传入该词所在句的语境义（如 orientation=迎新/入学介绍），
+       正确项必须取语境义，不能拿词条首义「方向」当正确答案。 */
+    const ctxRaw = String(o.contextSense || '').trim();
+    if (ctxRaw) {
+      const ctxList = gongciSplitMeaning(ctxRaw);
+      if (ctxList.length) {
+        const ctxPos = gcNormPos(ctxList[0].pos) || gcNormPos(senses[bestIdx].pos) || gcNormPos(senses[0].pos);
+        const ctxSenseText = ctxList.map(function (x) { return x.sense; }).join('；');
+        correctSense = { pos: ctxPos, sense: ctxSenseText, full: (ctxPos ? ctxPos + ' ' : '') + ctxSenseText };
+      }
+    }
     const correctPos = gcNormPos(correctSense.pos);
     if (!correctPos) return { mode: 'self', word: w, reason: 'no-pos', sense: correctSense };
     const need = Math.max(3, Math.min(5, Number(o.count) || 4) - 1);
@@ -1634,6 +1670,30 @@
     const correctTier = tierOf(w) || 'rec';
     const ownSenses = senses.map(function (x) { return x.sense; });
     const ownSyn = gcSynonymsFromNote(wInfo.note);
+    /* 相关词集合：调用方传入同章词（同语境）+ 词形/词干相近的词。
+       干扰项只从「同章同词性」或「形近同词性」里取，绝不拿全书随机词凑数（如 铃/恐怖/磨坊）。 */
+    const relatedSet = {};
+    if (Array.isArray(o.relatedWords)) o.relatedWords.forEach(function (x) { const k = String(x || '').trim().toLowerCase(); if (k) relatedSet[k] = 1; });
+    const nearSet = {};
+    if (Array.isArray(o.nearWords)) o.nearWords.forEach(function (x) { const k = String(x || '').trim().toLowerCase(); if (k) nearSet[k] = 1; });
+    const stemOf = function (x) { const t = String(x || '').toLowerCase(); return t.length >= 5 ? t.slice(0, 4) : t.slice(0, 2); };
+    const formSimilar = function (a, b) {
+      const x = String(a || '').toLowerCase(), y = String(b || '').toLowerCase();
+      if (!x || !y || x === y) return false;
+      if (stemOf(x) === stemOf(y) && stemOf(x).length >= 2) return true;
+      if (Math.min(x.length, y.length) >= 4 && (x.indexOf(y) >= 0 || y.indexOf(x) >= 0)) return true;
+      /* 简单编辑距离（<=2 且长度 >=4） */
+      if (Math.min(x.length, y.length) < 4 || Math.abs(x.length - y.length) > 2) return false;
+      let prev = new Array(y.length + 1);
+      for (let j = 0; j <= y.length; j++) prev[j] = j;
+      for (let i = 1; i <= x.length; i++) {
+        const cur = [i];
+        for (let j = 1; j <= y.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+        prev = cur;
+      }
+      return prev[y.length] <= 2;
+    };
+    const related = function (cw) { return !!(relatedSet[cw] || formSimilar(w, cw)); };
     const entries = [];
     if (Array.isArray(pool)) {
       pool.forEach(function (it) {
@@ -1649,10 +1709,29 @@
       });
     }
     const cands = [];
+    const fallbackCands = [];
+    /* 同词另一义项（如 orientation 课文语境是「迎新」，词典里的「方向」可做最佳干扰项）：
+       仅当语境义不是词典释义的别名（含词典释义之外的新语素）时才启用，避免把
+       「耐用的 / 持久的」这种同义别名当成错误选项造成歧义。 */
+    const ctxHasNew = (function () {
+      if (!ctxRaw) return false;
+      const base = String(wInfo.m || '');
+      const cm = gcCjkChars(String(correctSense.sense || ''));
+      return Object.keys(cm).some(function (ch) { return base.indexOf(ch) < 0; });
+    })();
+    if (ctxHasNew) senses.forEach(function (sn) {
+      if (gcNormPos(sn.pos) !== correctPos) return;
+      if (gcGlossOverlap(sn.sense, correctSense.sense)) return;
+      const text = correctPos + ' ' + sn.sense;
+      if (gcGlossOverlap(text, correctSense.sense)) return;
+      for (let i = 0; i < cands.length; i++) if (gcStrongOverlap(cands[i].sense, sn.sense)) return;
+      cands.push({ w: w, text: text, sense: sn.sense, pos: correctPos, tier: correctTier, rel: -1 });
+    });
     entries.forEach(function (en) {
       if (en.w === w) return;
       if (en.tier === 'low') return;                 // 低价值词不做干扰项
-      if (en.tier !== correctTier) return;           // 难度接近：优先且只取同价值档
+      /* 同段相邻词优先（允许跨价值档；低价值词仍维持原规则：不互相当干扰项），其余保持同价值档 */
+      if (en.tier !== correctTier && !(nearSet[en.w] && correctTier !== 'low')) return;
       const cs = gongciSplitMeaning(en.m);
       if (!cs.length) return;
       const samePos = cs.filter(function (x) { return gcNormPos(x.pos) === correctPos; });
@@ -1667,9 +1746,24 @@
       });
       if (bad) return;
       const text = correctPos + ' ' + samePos[0].sense;
-      if (gcGlossOverlap(text, correctSense.sense)) return;
-      cands.push({ w: en.w, text: text, sense: samePos[0].sense, pos: correctPos, tier: en.tier });
+      if (gcStrongOverlap(text, correctSense.sense)) return;
+      /* 干扰项排序：形近优先，其次中文义项有共同语素（近义/同类），再其次是同章同词性词 */
+      const zhShared = (function (a, b) {
+        const STOP = '的地得了着过和与及或是不有在为人事物之其也很都就还要会能可以把被让给对向从到于以为所者等各每';
+        const ca = Object.keys(gcCjkChars(a)), cb = gcCjkChars(b);
+        for (let i = 0; i < ca.length; i++) if (cb[ca[i]] && STOP.indexOf(ca[i]) < 0) return true;
+        return false;
+      })(samePos[0].sense, correctSense.sense);
+      const relScore = formSimilar(w, en.w) ? 0 : (zhShared ? 1 : (nearSet[en.w] ? 2 : 3));
+      const item = { w: en.w, text: text, sense: samePos[0].sense, pos: correctPos, tier: en.tier, rel: relScore };
+      if (related(en.w)) cands.push(item);
+      else fallbackCands.push(item);
     });
+    /* 极小样本（如测试夹具只有 2 个词）或本章同词性词不够时，才允许用全书同词性同档兜底；
+       正常六章大词表永远走上面「同章 / 形近」的严格池，不会退化成随机选项。 */
+    if (cands.length < need && o.fallbackRelated && fallbackCands.length) {
+      fallbackCands.slice(0, need).forEach(function (x) { x.rel = 2; cands.push(x); });
+    }
     if (cands.length < need) {
       return { mode: 'self', word: w, reason: 'insufficient-unambiguous-options',
                sense: correctSense, available: cands.length };
@@ -1677,14 +1771,14 @@
     /* 确定性选 3 个干扰项 + 确定性打乱选项顺序（同一天两台设备同一题） */
     const seed = String(o.day || '') + '|' + w;
     cands.sort(function (a, b) {
-      return (gcHash32(seed + '|' + a.w) - gcHash32(seed + '|' + b.w)) || (a.w < b.w ? -1 : a.w > b.w ? 1 : 0);
+      return (a.rel - b.rel) || (gcHash32(seed + '|' + a.w) - gcHash32(seed + '|' + b.w)) || (a.w < b.w ? -1 : a.w > b.w ? 1 : 0);
     });
     const picked = [];
     for (let i = 0; i < cands.length && picked.length < need; i++) {
       const c = cands[i];
       let dup = false;
       for (let j = 0; j < picked.length; j++) {
-        if (gcGlossOverlap(c.sense, picked[j].sense)) { dup = true; break; }
+        if (gcStrongOverlap(c.sense, picked[j].sense)) { dup = true; break; }
       }
       if (!dup) picked.push(c);
     }
@@ -1704,8 +1798,8 @@
       return { w: x.w, text: x.text, sense: x.sense, correct: !!x.correct };
     });
     return { mode: 'meaning', word: w, pos: correctPos, sense: correctSense,
-             senseFull: correctSense.full, options: options, answerIndex: answerIndex,
-             source: 'today-sentence' };
+             senseFull: correctSense.full, contextSense: ctxRaw, options: options, answerIndex: answerIndex,
+             source: ctxRaw ? 'context-sense' : 'today-sentence' };
   }
 
   /* ---- 挖空与拼写判定（纯函数） ---- */

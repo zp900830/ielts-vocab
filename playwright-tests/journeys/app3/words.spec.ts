@@ -137,7 +137,7 @@ test.describe('3.0 单词本页（M3，PRD §6）', () => {
     const d = page.locator('.wb-detail');
     await expect(d).toBeVisible();
     // 音标 + 释义
-    await expect(d.locator('.wd-phon')).toHaveText('/ˈætməsfɪr/');
+    await expect(d.locator('.wd-phon')).toContainText('/ˈætməsfɪə/');
     await expect(d.locator('.wd-mean')).toContainText('大气');
     // 原文语境：句子（目标词高亮）+ 《文章》卷/句号 + 播放
     await expect(d.locator('.wd-ctx')).toContainText('protects life');

@@ -3708,7 +3708,53 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
     .gc-page button, .gc-entry { transition: none !important; }
     .gc-page button:active, .gc-entry:active { transform: none !important; }
   }
-    </style>
+    
+  /* 2026-12-18 实测问题迭代：定位条 / 定位高亮 / 最近查过 / 搜索范围说明 */
+  #locateBar { position: fixed; top: 0; left: 0; right: 0; z-index: 10050; display: none; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 9px 14px; background: #fff7ed; color: #7c2d12; border-bottom: 1px solid #fdba74; box-shadow: 0 2px 10px rgba(0,0,0,.10); font-size: 13px; line-height: 1.4; }
+  #locateBar.show { display: flex; }
+  #locateBar button { border: 1px solid #fb923c; background: #fff; color: #9a3412; border-radius: 999px; padding: 4px 12px; font: inherit; cursor: pointer; }
+  body.dark #locateBar { background: #3b2412; color: #fed7aa; border-bottom-color: #9a3412; }
+  body.dark #locateBar button { background: #2a1a0e; color: #fdba74; border-color: #c2410c; }
+  .w.loc-hit { background: #fde68a !important; color: #1a1a1a !important; box-shadow: 0 0 0 2px #f59e0b; border-radius: 4px; transition: background .15s; }
+  .sent.loc-hit-sent { background: linear-gradient(transparent 62%, rgba(245,158,11,.30) 62%); border-radius: 3px; }
+  .wq-scope { padding: 6px 14px 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+  .wq-empty { padding: 22px 16px; color: var(--muted); font-size: 13px; text-align: center; line-height: 1.8; }
+  .wq-empty-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+  .wq-empty-btns button { border: 1px solid var(--line, #d9d9d9); background: var(--card, #fff); color: inherit; border-radius: 999px; padding: 4px 12px; font: inherit; cursor: pointer; }
+  .recent-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 14px 4px; }
+  .recent-lb { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .recent-chip { border: 1px solid var(--line, #d9d9d9); background: transparent; color: inherit; border-radius: 999px; padding: 2px 9px; font-size: 11px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .recent-chip:hover { border-color: var(--accent, #10b981); color: var(--accent, #10b981); }
+  .wb-search-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 10px; }
+  .wb-search, .wb-sel { border: 1px solid var(--line, #d9d9d9); border-radius: 10px; padding: 8px 12px; font: inherit; background: var(--card, #fff); color: inherit; }
+  .wb-sel-wrap { position: relative; display: inline-flex; }
+  .wb-sel { background-image: none !important; appearance: none; -webkit-appearance: none; padding-right: 30px; }
+  .wb-sel-wrap::after { content: ''; position: absolute; right: 11px; top: 50%; width: 6px; height: 6px;
+    border-right: 1.5px solid var(--muted, #6b665a); border-bottom: 1.5px solid var(--muted, #6b665a);
+    transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+  .home-story-entry { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 2px;
+    color: var(--text); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .mp-close { border: none; background: transparent; color: var(--muted); font: inherit; font-size: 12px;
+    min-height: 36px; padding: 0 8px; margin-left: auto; text-decoration: underline; text-underline-offset: 3px; border-radius: 8px; }
+  .me-host .mp-close { min-height: 44px; }
+  @media (hover: hover) { .mp-close:hover { color: var(--text); } }
+  .mp-danger { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--border, #e2ddd2); }
+  .mp-danger-t { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .mp-danger .link-danger { border: none; background: transparent; cursor: pointer; padding: 0;
+    color: var(--danger-ink); font-size: 11.5px; text-decoration: underline; text-underline-offset: 3px; min-height: 36px; }
+  .me-host .mp-danger .link-danger { min-height: 44px; }
+  @media (hover: hover) { .mp-danger .link-danger:hover { color: var(--coral, #d9694e); } }
+  .wb-search { flex: 1 1 220px; min-width: 0; }
+  .wb-sel { flex: 0 1 auto; }
+  .wb-zh { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .wd-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .wd-actions button, .wd-locate { border: 1px solid var(--line, #d9d9d9); background: var(--card, #fff); color: inherit; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12px; cursor: pointer; }
+  .wd-locate { border-color: var(--accent, #10b981); color: var(--accent, #10b981); }
+  .gc-start-card { text-align: center; }
+  .gc-start-card .gc-primary { margin-top: 12px; }
+  .gc-finish-hero-today { font-size: 16px; font-weight: 600; margin: 6px 0 2px; }
+  .gc-due-line { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+</style>
 
     <!-- 实测：把下面这行图标字体样式表改成非阻塞加载后，顶栏收纳会开始等第三方字体 ——
          4 秒内没落地就判「放得下」，汉堡不出现（并行跑套件时复现）。首屏那 3–5 倍的收益
@@ -3825,7 +3871,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
       <nav class="topbar-right" aria-label="工具栏">
         <div class="cloud-wrap" id="cloudWrap">
           <div class="menu-bridge" aria-hidden="true"></div>
-          <button class="btn" id="btnCloud" onclick="toggleCloudWrap(event)" title="登录后可用 Azure 云端自然语音" aria-label="云端语音登录状态"><i class="ri-cloud-line" aria-hidden="true"></i> 未登录</button>
+          <button class="btn" id="btnCloud" onclick="toggleCloudWrap(event)" title="登录后可用 Azure 云端自然语音" aria-label="云端语音登录状态"><i class="ri-cloud-line" aria-hidden="true"></i> ···</button>
           <div class="cloud-menu" id="cloudPop">
             <div class="ct"><i class="ri-cloud-line" aria-hidden="true"></i> 云端语音登录</div>
             <div class="cs" id="cloudStatus">Azure 云端自然语音需登录（与词汇真经站同一账号，管理员审批后可用）。</div>
@@ -3932,6 +3978,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
     <div class="jpop" id="jumpPop" role="dialog" aria-modal="true" aria-label="快速跳转" tabindex="-1">
       <div class="ct"><i class="ri-navigation-line" aria-hidden="true"></i> 快速跳转</div>
       <div class="cs" id="jumpHint"></div>
+      <input id="jumpQ" type="search" placeholder="搜词或句子，如 orientation / 马车" aria-label="按词或句子搜索跳转" autocomplete="off" oninput="syncJumpHint()" style="width:100%;box-sizing:border-box;margin:6px 0;padding:8px 10px;border:1px solid var(--border,#ddd);border-radius:10px;background:transparent;color:inherit;font-size:14px">
       <select id="jumpCh" onchange="syncJumpHint()" aria-label="选择篇"></select>
       <div class="row">
         <select id="jumpN" onchange="syncJumpHint()" aria-label="选择句号"></select>
@@ -4000,9 +4047,11 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
             <button type="button" class="wq-tab" id="wqTabCur" role="tab" aria-selected="false" title="只列当前篇的目标词">本篇目标词</button>
             <button type="button" class="wq-tab" id="wqTabAll" role="tab" aria-selected="false" title="六篇全量词表（可搜索）">全部词库</button>
           </div>
-          <input id="q" placeholder="搜索单词或释义…" oninput="queueRenderList()" aria-label="搜索单词或释义">
-          <div class="wq-keys" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd><span>切换卡片</span><i>·</i><kbd>Enter</kbd><span>朗读选中</span><i>·</i><kbd>Esc</kbd><span>收起</span></div>
+          <input id="q" placeholder="搜英文 / 中文 / 部分拼写…" oninput="queueRenderList()" aria-label="搜索单词或释义">
+          <div class="wq-scope">词库 = 课文词表（六篇全量）· 支持英文 / 中文 / 模糊拼写 · ⌖ 定位到原句</div>
+          <div class="wq-keys"><kbd>↑</kbd><kbd>↓</kbd><span>切换卡片</span><i>·</i><kbd>Enter</kbd><span>朗读选中</span><i>·</i><kbd>Esc</kbd><span>收起</span></div>
         </div>
+        <div id="recentWrap"></div>
         <div class="list" id="vlist"></div>
         <div class="cnt" aria-live="polite"><span id="vcnt"></span> · 点卡片朗读 · ⌖ 定位到文中</div>
       </aside>
@@ -4016,7 +4065,7 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
       <div class="pex" id="pex" title="点击朗读例句"></div>
       <div class="pexzh" id="pexzh"></div>
       <div class="row">
-        <button class="btn" onclick="speakWord()" aria-label="发音"><i class="ri-volume-up-line" aria-hidden="true"></i> 发音</button>
+        <button class="btn" id="popSpeak" onclick="speakWord()" aria-label="发音"><i class="ri-volume-up-line" aria-hidden="true"></i> 发音</button>
         <button class="btn" id="popGcAdd" onclick="addCurToGongci()" aria-label="加入攻词">＋ 加入攻词</button>
       </div>
     </div>
@@ -4041,16 +4090,17 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
       let STORY_LEGACY = null;  // 旧六篇句号锚点（data/story-legacy.json，只用于 v6 进度迁移）
       let STORY_CTX = null;     // window.StoryMigrate.buildContext 的句号映射上下文
       let COLLOCS = [];      // 词伙表（data/collocations.json，首次进 #/collocations 才拉）
+      let CONTEXT_SENSES = null; // 课文语境义映射（data/context-senses.json）
       let SENT_RAW = [];
       let dataReady = false;
       /* 数据缓存版本：必须等于 data/ 三个 JSON 的内容哈希，由 scripts/validate_data.py 校验。
          不写它，iOS Safari 会按 Last-Modified 启发式缓存 —— 课文改了、词表没改，句序与词表就会错位。
          改了数据忘了 bump 会直接让门禁 FAIL，而不是静默服务旧数据。 */
-      const SHADOW_DATA_VER = "38372bcdd0";
+      const SHADOW_DATA_VER = "b4dd7e8e44";
       async function loadData() {
         if (dataReady) return;
         const art = document.getElementById('art');
-        if (art) art.innerHTML = '<div class="boot"><span class="ld-buddy boot-buddy" aria-hidden="true"><span class="ld-card"><i class="ld-eye l"></i><i class="ld-eye r"></i><i class="ld-cheek l"></i><i class="ld-cheek r"></i><i class="ld-mouth"></i></span><span class="ld-shadow"></span></span><div class="boot-txt" role="status" aria-live="polite">正在加载学习数据<span class="ld-dots" aria-hidden="true"><i></i><i></i><i></i></span></div><div class="boot-sub">单词卡马上就来</div></div>';
+        if (art) art.innerHTML = '<div class="boot"><span class="ld-buddy boot-buddy" aria-hidden="true"><span class="ld-card"><i class="ld-eye l"></i><i class="ld-eye r"></i><i class="ld-cheek l"></i><i class="ld-cheek r"></i><i class="ld-mouth"></i></span><span class="ld-shadow"></span></span><div class="boot-txt" role="status" aria-live="polite">正在加载学习数据<span class="ld-dots" aria-hidden="true"><i></i><i></i><i></i></span></div><div class="boot-sub">' + (function(){ var h = String(location.hash || ''); if (/^#\/listen/.test(h)) return '正在准备随身听'; if (/^#\/gongci/.test(h)) return '正在准备攻词'; if (/^#\/(words|collocations)/.test(h)) return '正在整理词库'; if (/^#\/(stats|me|story)/.test(h)) return '正在准备页面'; return '正在加载课文与词库'; })() + '</div></div>';
         // 移动端弱网/Edge 压缩代理下偶发单次失败：每个文件最多试 3 次（间隔递增），单个挂掉能定位到文件名
         const sleep = ms => new Promise(r => setTimeout(r, ms));
         async function get(url, label) {
@@ -4065,16 +4115,19 @@ body.scrolled .audiobar.expanded { padding: 10px 16px; gap: 12px; border-radius:
         throw lastErr;
         }
         try {
-          const [s, v, c, wt, sg, sl] = await Promise.all([
+          const [s, v, c, wt, sg, sl, cs] = await Promise.all([
             get('/data/sections.json?v=' + SHADOW_DATA_VER, '文章数据'),
             get('/data/vocab.json?v=' + SHADOW_DATA_VER, '词汇数据'),
             get('/data/chapters.json?v=' + SHADOW_DATA_VER, '章节数据'),
             get('/data/word-tiers.json?v=' + SHADOW_DATA_VER, '词价值分档'),
             get('/data/story-guide.json?v=' + SHADOW_DATA_VER, '故事脉络').catch(() => null),
-            get('/data/story-legacy.json?v=' + SHADOW_DATA_VER, '旧故事锚点').catch(() => null)
+            get('/data/story-legacy.json?v=' + SHADOW_DATA_VER, '旧故事锚点').catch(() => null),
+            get('/data/context-senses.json?v=' + SHADOW_DATA_VER, '语境义').catch(() => null)
           ]);
           SECTIONS = s; VOCAB = v; CHAPTERS = c; WORD_TIERS = wt || {};
           STORY_GUIDE = sg || null; STORY_LEGACY = sl || null;
+          CONTEXT_SENSES = cs || { byChapter: {} };
+          try { window.CONTEXT_SENSES = CONTEXT_SENSES; } catch (e) {}
           try { window.STORY_GUIDE = STORY_GUIDE; window.STORY_LEGACY = STORY_LEGACY; } catch (e) {}
           STORY_CTX = null;
           try { if (window.StoryMigrate && STORY_LEGACY && Array.isArray(SECTIONS) && SECTIONS.length && storySectionsAreV6()) STORY_CTX = window.StoryMigrate.buildContext(STORY_LEGACY, SECTIONS); } catch (e) {}
@@ -4193,6 +4246,69 @@ let listenOn = false;
     const p = accent === 'en-GB' ? (info.uk || info.p) : (info.us || info.p);
     return p ? '/' + String(p).replace(/^\//,'').replace(/\/$/,'') + '/' : '';
     }
+    /* ---- 课文语境义（data/context-senses.json；不改词条释义本身） ---- */
+    function contextSenseOf(k, ch) {
+      try {
+        const cs = (typeof CONTEXT_SENSES !== 'undefined' && CONTEXT_SENSES && CONTEXT_SENSES.byChapter) || {};
+        const r = cs[k];
+        if (!r) return '';
+        if (ch != null && r[String(ch)]) return r[String(ch)];
+        return '';
+      } catch (e) { return ''; }
+    }
+    function glossFromOverride(ov) {
+      const s = String(ov || '').replace(/^\s*[a-z]+\.\s*/i, '').replace(/\s+/g, ' ').trim();
+      const first = s.split(/[；;]/)[0].trim();
+      return first.length <= 12 ? first : first.slice(0, 12);
+    }
+    function posKeyOf(pos) {
+      return ({ n: 'noun', v: 'verb', vt: 'verb', vi: 'verb', adj: 'adj', adv: 'adv', prep: 'prep', conj: 'conj', pron: 'noun', num: 'adj' })[String(pos || '').replace('.', '')] || null;
+    }
+    function senseOverlap(sense, zh) {
+      const STOP = '的地得了着和与及或之其被把让给对向于在以到从为等也都就还而但却很更最';
+      const sc = new Set([...String(sense)].filter(c => c >= '\u4e00' && c <= '\u9fff' && STOP.indexOf(c) < 0));
+      let n = 0; sc.forEach(c => { if (String(zh).indexOf(c) >= 0) n++; });
+      const cl = String(sense).replace(/[\s，,。.;；、！？!?：:（）()“”\"]/g, '');
+      const zl = String(zh).replace(/[\s，,。.;；、！？!?：:（）()“”\"]/g, '');
+      for (let i = 0; i < cl.length - 1; i++) if (zl.indexOf(cl.slice(i, i + 2)) >= 0) n += 2;
+      return n;
+    }
+    function senseSplitFull(m) {
+      const parts = String(m || '').split(/[；;]/).map(x => x.trim()).filter(Boolean);
+      let pos = '';
+      return parts.map(p => {
+        const mm = p.match(/^\s*([a-z]+\.)\s*/i);
+        if (mm) { pos = mm[1].toLowerCase(); p = p.slice(mm[0].length).trim(); }
+        return { pos: pos, full: (pos ? pos + ' ' : '') + p };
+      }).filter(x => x.pos && x.full);
+    }
+    function pickSenseFull(k, ch, zh, disp, left, right) {
+      const info = (typeof VOCAB !== 'undefined' && VOCAB[k]) || null;
+      if (!info || !info.m) return '';
+      const ov = contextSenseOf(k, ch);
+      if (ov) return ov;
+      const senses = senseSplitFull(info.m);
+      if (senses.length < 2) return info.m;
+      let pick = 0;
+      const junk = /词形|现在分词|过去式|过去分词/;
+      const usable = senses.map((x, i) => i).filter(i => !junk.test(senses[i].full));
+      const want = (left !== undefined || right !== undefined) ? guessPos(disp || k, left, right) : null;
+      if (want) {
+        const j = senses.findIndex(x => posKeyOf(x.pos) === want && !junk.test(x.full));
+        if (j > 0) pick = j;
+      }
+      if (junk.test(senses[pick].full) && usable.length) pick = usable[0];
+      if (zh) {
+        let best = pick, bs = senseOverlap(senses[pick].full, zh);
+        for (let i = 0; i < senses.length; i++) {
+          if (i === pick || (want && posKeyOf(senses[i].pos) !== want)) continue;
+          const sc = senseOverlap(senses[i].full, String(zh));
+          if (sc > bs) { bs = sc; best = i; }
+        }
+        if (best !== pick && bs > 0) pick = best;
+      }
+      return senses[pick].full;
+    }
     /* 行内小字原本是「按词」显示第一条义项的，于是同一个词在书里既当名词又当动词时，
        必有一半的句子看到错的意思（stable=稳定的 却显示 n. 马厩）。这里改成按这句话选义项：
        先猜这个词在这句里的词性，猜中了才换；猜不中就沿用第一条 —— 换的前提是词条里
@@ -4258,9 +4374,11 @@ let listenOn = false;
     if (PREDICT.noun.test(prev)) return (!next || isFunc(next) || PREDICT.verb.test(next)) ? 'noun' : null;
     return null;
     }
-    function glossParts(k, disp, left, right) {
+    function glossParts(k, disp, left, right, zh, ch) {
     const info = (typeof VOCAB !== 'undefined' && VOCAB[k]) || null;
     if (!info || !info.m) return null;
+    const _ov = contextSenseOf(k, ch);
+    if (_ov) return { ph: glossPhon(k), m: glossFromOverride(_ov) };
     const parts = String(info.m).split(/[；;]/).map(s => s.trim()).filter(Boolean);
     if (!parts.length) return null;
     let pick = 0;
@@ -4281,8 +4399,8 @@ let listenOn = false;
     const m = (two.length <= 12 ? two : parts[pick]).slice(0, 12);
     return { ph: glossPhon(k), m };
     }
-    function glossHTML(k, disp, left, right) {
-    const g = glossParts(k, disp, left, right);
+    function glossHTML(k, disp, left, right, zh, ch) {
+    const g = glossParts(k, disp, left, right, zh, ch);
     if (!g) return '';
     return (g.ph ? `<span class="gl-p">${esc(g.ph)}</span> ` : '') + esc(g.m);
     }
@@ -4309,7 +4427,10 @@ let listenOn = false;
     const gl = el.nextElementSibling;
     if (gl && gl.classList.contains('gl')) {
     const cxe = elContext(el);
-    const gh = glossHTML(el.dataset.w, el.dataset.disp, cxe[0], cxe[1]);
+    let zhTxt = '';
+    try { const sx = el.closest('.sent'); const nx = sx && sx.nextElementSibling; if (nx && nx.classList.contains('sent-zh')) zhTxt = nx.textContent || ''; } catch (e) {}
+    const chVal = el.dataset.ci != null && el.dataset.ci !== '' ? Number(el.dataset.ci) : null;
+    const gh = glossHTML(el.dataset.w, el.dataset.disp, cxe[0], cxe[1], zhTxt, chVal);
     if (!gh) { gl.style.display = 'none'; return; }
     gl.innerHTML = gh;
     gl.style.display = '';
@@ -4432,17 +4553,23 @@ let listenOn = false;
     return set;
     } catch (e) { return null; }
     }
-    function wrapWords(text) {
+    function wrapWords(text, ch, zh) {
     const plain = text.replace(/\[\[([^\]:]+):([^\]]+)\]\]/g, '$2');
     let walk = 0;
+    const _seenGl = new Set();
+    const chv = ch != null ? ch : (currentChapter >= 0 ? currentChapter : null);
     return text.replace(/\[\[([^\]:]+):([^\]]+)\]\]/g, (m, key, disp, off) => {
     const k = key.toLowerCase();
     const cls = gcWeakWordSet() && gcWeakWordSet()[k] ? 'w weak' : 'w';
     // 上下文取这句的裸文本（去掉所有标记），从当前词往后看即可
     const at = plain.toLowerCase().indexOf(disp.toLowerCase(), walk);
     if (at >= 0) walk = at + disp.length;
-    const gh = glossHTML(k, disp, at >= 0 ? plain.slice(0, at) : '', at >= 0 ? plain.slice(at + disp.length) : plain);
-    const word = `<span class="${cls}" data-w="${esc(k)}" data-disp="${esc(disp)}" tabindex="0" role="button" aria-label="查看单词 ${esc(disp)}">${esc(disp)}</span>`;
+    /* 行内释义与句下词卡去重：同一句里同一个词只给第一次出现挂行内注音；
+       释义按课文语境义（context-senses.json / 词性 + 译文）取。 */
+    const gh = _seenGl.has(k) ? '' : glossHTML(k, disp, at >= 0 ? plain.slice(0, at) : '', at >= 0 ? plain.slice(at + disp.length) : plain, zh || '', chv);
+    if (gh) _seenGl.add(k);
+    const ciAttr = chv != null ? ` data-ci="${chv}"` : '';
+    const word = `<span class="${cls}" data-w="${esc(k)}" data-disp="${esc(disp)}"${ciAttr} tabindex="0" role="button" aria-label="查看单词 ${esc(disp)}">${esc(disp)}</span>`;
     /* ① 方案B：.gl 是 .w 的兄弟，纯 CSS 定位不到词 → 有注音的词包一层 .wg 定位壳。
        无注音的词不包壳（refreshGloss 旧口径只认「紧跟着 .gl」的兄弟对，别造死壳）。 */
     if (!gh) return word;
@@ -4600,19 +4727,41 @@ let listenOn = false;
         });
         marks.push({ ci, pi, at, set });
       }));
-      const idx = {}, done = new Set();
+      const idx = {}, done = new Set(), used = new Set();
+      /* 锚定规则（2026-12-18 走查）：卡片必须挂在该卡首个词（items[0].w）首次出现的
+         段落之后 —— 旧规则先找「≥2 个成员同段」，会把 hypothesis 卡提前挂到上一段
+         （presume/suppose 段落），造成剧透；同段多张也会叠在一起（inquire/research）。
+         现在：优先用 note.at（但不得早于首现段）→ 否则用首现段；同段已被占则顺延到
+         后面下一个含该组成员（优先首词）的段落，消除相邻重复。 */
+      const findPara = (w) => marks.find(m => m.set.has(w)) || null;
+      const isAfter = (a, b) => a.ci > b.ci || (a.ci === b.ci && a.pi > b.pi);
       for (const k of Object.keys(VOCAB || {})) {
         const note = (VOCAB[k] || {}).cmp;   // 辨析卡在 cmp；note 永远是那人手写的同义词/词伙串，别互相覆盖
         if (!isCompareNote(note)) continue;
         const gid = String(note.group || k);
         if (done.has(gid)) continue; done.add(gid);
         const mem = noteMembers(note);
+        if (!mem.length) continue;
+        const head = mem[0];
+        const headFirst = findPara(head);
+        const firstAny = headFirst || marks.find(m => mem.some(w => m.set.has(w))) || null;
         let hit = null;
-        if (note.at && note.at.length >= 2) hit = marks.find(m => m.ci === note.at[0] && m.pi === note.at[1]) || null;
+        if (note.at && note.at.length >= 2) {
+          const cand = marks.find(m => m.ci === note.at[0] && m.pi === note.at[1]) || null;
+          if (cand && (!firstAny || !isAfter(firstAny, cand))) hit = cand;
+        }
+        if (!hit) hit = firstAny;
         if (!hit) hit = marks.find(m => mem.filter(w => m.set.has(w)).length >= 2) || null;
         if (!hit) continue;
-        const key = hit.ci + ':' + hit.pi;
-        (idx[key] = idx[key] || []).push({ note, at: hit.at });
+        let key = hit.ci + ':' + hit.pi;
+        if (used.has(key)) {
+          const after = marks.filter(m => isAfter(m, hit));
+          const alt = after.find(m => m.set.has(head)) || after.find(m => mem.some(w => m.set.has(w)));
+          if (alt) { hit = alt; key = hit.ci + ':' + hit.pi; }
+        }
+        used.add(key);
+        const at = (headFirst && headFirst.ci === hit.ci && headFirst.pi === hit.pi) ? headFirst.at : hit.at;
+        (idx[key] = idx[key] || []).push({ note, at: at });
       }
       for (const key in idx) idx[key].sort((a, b) => a.at - b.at);   // 同段多张：按撞上的那句先后排
       _cmpIdxForS = SECTIONS; _cmpIdxForV = VOCAB; _cmpIdxCache = idx;
@@ -4627,11 +4776,12 @@ let listenOn = false;
       const safe = esc(rest);
       return label === '词伙' ? safe.replace(/（[^）]*）/g, m => `<span class="nb-zh">${m}</span>`) : safe;
     }
-    function noteBar(t) {
+    function noteBar(t, ch, zh) {
     // 句下词卡：每个目标词都有一张（2026-10-09 用户实测「很多词卡没展示」——
     // 原先没 note 的词整张跳过，807 处引用无卡）。没 note/辨析的出瘦身卡：
-    // 词 + 音标 + 词义，与随身听 listenCards() 的 wcard-slim 同一决策口径；
+    // 词 + 音标 + 词义（按课文语境义），与随身听 listenCards() 的 wcard-slim 同一决策口径；
     // 有 note 才追加笔记行。辨析表不在这里，走 paraCompareHTML 挂段末。
+    const chv = ch != null ? ch : (currentChapter >= 0 ? currentChapter : null);
     const seen = new Set(); const cards = [];
     const re = /\[\[([^\]:]+):([^\]]+)\]\]/g; let m;
     while ((m = re.exec(t))) {
@@ -4640,6 +4790,7 @@ let listenOn = false;
     const info = (typeof VOCAB !== 'undefined' && VOCAB[k]) || null;
     if (!info) continue;
     const ph = glossPhon(k);
+    const ctxM = pickSenseFull(k, chv, zh || '', m[2] || k) || (info.m || '');
     let wide = false, noteLine = '';
     const noteText = info.note;
     if (noteText) {
@@ -4651,7 +4802,7 @@ let listenOn = false;
     if (rest.length > 60) wide = true;
     noteLine = `<span class="nb-n"><span class="nb-label">${label}</span>${noteRestHtml(label, rest)}</span>`;
     }
-    cards.push({ wide: wide, body: `<span class="nb-t"><span class="nb-w">${esc(k)}</span>${ph ? `<span class="nb-ph">${esc(ph)}</span>` : ''}<span class="nb-m">${esc(info.m || '')}</span></span>${noteLine}` });
+    cards.push({ wide: wide, body: `<span class="nb-t"><span class="nb-w">${esc(k)}</span>${ph ? `<span class="nb-ph">${esc(ph)}</span>` : ''}<span class="nb-m">${esc(ctxM || info.m || '')}</span></span>${noteLine}` });
     }
     /* 行尾落单补位（2026-10-10 用户「长长短短、高高矮矮」二轮反馈）：桌面固定 2 列后，
        非宽卡若落在第 1 列且右侧没有同伴（是最后一卡，或下一张是会独占整行的宽卡），
@@ -4727,7 +4878,8 @@ let listenOn = false;
       ${s.paragraphs.map((p, pi) => `${s.subheads && s.subheads[pi] ? `<div class="sub">${esc(s.subheads[pi])}${titEN(s.subheads[pi])}</div>` : ''}<div class="para">${p.map((t, ti) => {
         const zh = s.sentZh && s.sentZh[pi] && s.sentZh[pi][ti]
         ? `<span class="sent-zh">${esc(s.sentZh[pi][ti])}</span>` : '';
-        return `<span class="sent">${wrapWords(t)}</span>${zh}${noteBar(t)}`;
+        const zhTxt = (s.sentZh && s.sentZh[pi] && s.sentZh[pi][ti]) || '';
+        return `<span class="sent">${wrapWords(t, chIdx, zhTxt)}</span>${zh}${noteBar(t, chIdx, zhTxt)}`;
       }).join(' ')}</div>${s.paraZh && s.paraZh[pi] ? `<div class="para-zh">💡 ${esc(s.paraZh[pi])}</div>` : ''}${compareAt(CMP, chIdx, pi)}`).join('')}
     </div>`;
     }).join('');
@@ -5027,7 +5179,7 @@ let listenOn = false;
     this._userMail = (sess && sess.user && sess.user.email) || this._userMail;
     this.setStatus('正在连接云端语音…'); // 先立即刷新菜单（登录表单→退出按钮），别等网络查询
     this.checkStatus();
-    if (ev === 'SIGNED_IN') { try { cloudPullMarks(); } catch (e) {} try { TASK.cloudPullArticleAccount(); } catch (e2) {} try { if (typeof TASK !== 'undefined' && TASK.cloudSync) TASK.cloudSync(); } catch (e4) {} try { if (window.__routeLocked && window.APP3 && window.APP3.route) window.APP3.route(); } catch (e3) {} } // 登录即拉书签/按篇账/事件流（含 dayplan→计划重建），多端合并
+    if (ev === 'SIGNED_IN') { let hadLocal = false; try { hadLocal = !!(localStorage.getItem('ielts.shadow.v2') || localStorage.getItem('ielts-article-stats-v1') || localStorage.getItem('ielts-pos')); } catch (eL) {} try { cloudPullMarks(); } catch (e) {} try { TASK.cloudPullArticleAccount(); } catch (e2) {} try { if (typeof TASK !== 'undefined' && TASK.cloudSync) TASK.cloudSync(); } catch (e4) {} try { if (window.__routeLocked && window.APP3 && window.APP3.route) window.APP3.route(); } catch (e3) {} try { if (hadLocal) showAbToast('已登录：本机学习进度已与云端账号合并（取较新记录）', 4200); } catch (e5) {} } // 登录即拉书签/按篇账/事件流（含 dayplan→计划重建），多端合并
     } else if (ev === 'SIGNED_OUT' || ev === 'USER_DELETED') {
     this._on = false; this._userMail = '';
     this.setStatus('已退出登录，云端音色不可用。');
@@ -5050,7 +5202,9 @@ let listenOn = false;
     if (/未配置|503/.test(m)) return '云端语音暂未开放（管理员未配置）';
     if (/\b403\b/i.test(m)) return 'Azure 密钥无效或与区域不匹配，请联系管理员';
     if (/quota|\b429\b|rate.?limit/i.test(m)) return '请求频繁或配额用尽，请稍后再试';
-    return m || '云端语音请求失败';
+    if (/abort|signal/i.test(m)) return '云端发音暂时不可用';
+    if (/network|failed to fetch|timeout/i.test(m)) return '网络不稳定，云端发音暂时不可用';
+    return '云端语音暂时不可用';
     },
     async session() {
     try {
@@ -5647,32 +5801,59 @@ let listenOn = false;
        这里没有理由拦着；句号口径见下面 jumpGo。 */
     const opts = SECTIONS.map((s, i) => `<option value="${i}"${i === curA ? ' selected' : ''}>${i + 1}. ${esc(s.title)}${TIT_EN[s.title] ? ' ' + esc(TIT_EN[s.title]) : ''}</option>`).join('');
     document.getElementById('jumpCh').innerHTML = opts;
-    syncJumpHint();
+    const jq = document.getElementById('jumpQ');
+    if (jq) jq.value = '';
+    /* 默认选中当前句而不是第 1 句（用户 2026-12-18 走查） */
+    let curLocal = 1;
+    try {
+      if (currentChapter >= 0 && idx >= 0 && idx < sents.length) curLocal = idx + 1;
+      else if (currentChapter < 0 && idx >= 0 && artOfSent[idx] === curA) curLocal = idx - segRange(curA)[0] + 1;
+      curLocal = Math.max(1, Math.min(chapterSentCount(curA), curLocal));
+    } catch (e) {}
+    syncJumpHint(curLocal);
     openModal(p);
-    setTimeout(() => { const sel = document.getElementById('jumpN'); sel.value = '1'; try { sel.focus(); } catch (e) {} }, 0);
+    setTimeout(() => { const sel = document.getElementById('jumpN'); sel.value = String(curLocal); try { sel.focus(); } catch (e) {} }, 0);
     } else closeModal(p);
     }
-    function syncJumpHint() {
+    function syncJumpHint(preferSel) {
     const ai = parseInt(document.getElementById('jumpCh').value, 10);
     if (!SECTIONS[ai]) return;
     /* 句数一律按**全局**章起点算（segRange 读的是已渲染的 .sent，单篇视图里只覆盖当前章，
        拿它算别的章会得到「第 1–N 句」这种错话）。 */
     const s = computeChapterStart(ai), total = chapterSentCount(ai);
+    const jq = document.getElementById('jumpQ');
+    const q = jq ? jq.value.trim() : '';
     let hint = posOf(ai + 1, SECTIONS.length, '篇') + `共 ${total} 句（全文${posRange(s + 1, s + total)}）`;   /* A1/A2 */
-    /* 随身听 + 今日任务范围：落点规则与「全部文章」不同（队列内保持队列定位、队列外自动切范围）——
-       在弹窗里先说清楚，免得跳完发现范围按钮变了对不上（2026-10-12 用户：「要注意选的是
-       全部/今日任务时这里的交互」）。只在随身听上下文 + today 时追加，任务模式/全部范围不加。 */
     try {
       if (typeof TASK !== 'undefined' && TASK.listenCtxActive && TASK.listenCtxActive() && TASK.listenSrc === 'today')
         hint += ' · 今日任务中：跳队列外的句子会自动切到「全部文章」';
     } catch (e) {}
-    document.getElementById('jumpHint').textContent = hint;
-    /* 句号是点选不是打字（D9）。选项带上句首几词 —— 只给序号等于让人盲选，
-       本来就没读到过这些句。快速跳转与「今日任务从哪开始」共用这一份。 */
     const sel = document.getElementById('jumpN');
-    const cur = Math.min(Math.max(1, parseInt(sel.value, 10) || 1), total);
-    sel.innerHTML = sentOptions(s, total, cur);
-    sel.value = String(cur);
+    if (!sel) return;
+    if (q) {
+      /* 按词/句搜索：跨全部篇目匹配，最多列 80 条（取代 626 项原生下拉盲选）。 */
+      const matcher = (typeof searchMatch === 'function') ? searchMatch : null;
+      const ql = q.toLowerCase();
+      const hits = [];
+      for (let ci = 0; ci < SECTIONS.length && hits.length < 80; ci++) {
+        const cs = computeChapterStart(ci), ct = chapterSentCount(ci);
+        for (let k = 1; k <= ct && hits.length < 80; k++) {
+          const raw = (SENT_RAW[cs + k - 1] || '');
+          const plain = raw.replace(/\[\[(?:[^\]:]+:)?([^\]:]+)\]\]/g, '$1').replace(/[\[\]]/g, '').trim();
+          const zh = (function(){ try { const sec = SECTIONS[ci]; const paras = sec.paragraphs || []; let rem = k - 1; for (let pi = 0; pi < paras.length; pi++) { const len = paras[pi].length; if (rem < len) return (sec.sentZh && sec.sentZh[pi] && sec.sentZh[pi][rem]) || ''; rem -= len; } return ''; } catch (e) { return ''; } })();
+          const ok = matcher ? matcher(q, [plain, zh]) : (plain.toLowerCase().indexOf(ql) >= 0 || String(zh).indexOf(q) >= 0);
+          if (ok) hits.push({ ci: ci, k: k, plain: plain, zh: zh });
+        }
+      }
+      hint = hits.length ? `搜索「${q}」：${hits.length >= 80 ? '前 80 条' : hits.length + ' 条'}（跨全部篇目）` : `没有找到含「${q}」的句子`;
+      sel.innerHTML = hits.length ? hits.map(h => `<option value="${h.ci}:${h.k}">《${esc(SECTIONS[h.ci].title)}》第 ${h.k} 句${h.plain ? ' · ' + esc(h.plain.slice(0, 24)) : ''}</option>`).join('')
+        : '<option value="">没有匹配的句子</option>';
+    } else {
+      const cur = Math.min(Math.max(1, parseInt(preferSel, 10) || parseInt(sel.value, 10) || 1), total);
+      sel.innerHTML = sentOptions(s, total, cur);
+      sel.value = String(cur);
+    }
+    document.getElementById('jumpHint').textContent = hint;
     }
     function sentOptions(startGi, total, cur) {
     let o = '';
@@ -5685,10 +5866,35 @@ let listenOn = false;
     return o;
     }
     function jumpGo() {
-    const ai = parseInt(document.getElementById('jumpCh').value, 10);
+    let ai = parseInt(document.getElementById('jumpCh').value, 10);
+    const rawVal = String((document.getElementById('jumpN') || {}).value || '');
+    if (rawVal.indexOf(':') > 0) {
+      const parts = rawVal.split(':');
+      ai = parseInt(parts[0], 10);
+      if (!SECTIONS[ai]) return;
+      const tot = chapterSentCount(ai);
+      const nn = Math.max(1, Math.min(tot, parseInt(parts[1], 10) || 1));
+      toggleJumpPop(false);
+      if (abMode === 3) abCancel(true);
+      if (typeof TASK !== 'undefined' && TASK.listenCtxActive && TASK.listenCtxActive()) {
+        TASK.listenJumpTo(computeChapterStart(ai) + nn - 1);
+        return;
+      }
+      if (currentChapter >= 0) {
+        if (ai !== currentChapter) {
+          const ssel = document.getElementById('chapSel');
+          if (ssel) ssel.value = String(ai);
+          onChapterChange(String(ai));
+        }
+        playFrom(nn - 1);
+      } else {
+        playFrom(computeChapterStart(ai) + nn - 1);
+      }
+      return;
+    }
     if (!SECTIONS[ai]) return;
     const total = chapterSentCount(ai);
-    let n = parseInt(document.getElementById('jumpN').value, 10);
+    let n = parseInt(rawVal, 10);
     if (isNaN(n)) n = 1;
     n = Math.max(1, Math.min(total, n));
     toggleJumpPop(false);
@@ -6149,7 +6355,7 @@ let listenOn = false;
     idx = opts.sent; paint(); syncSeek(opts.sent);
     try { mediaMeta(plainEN(sentRaw(opts.sent)).slice(0, 80)); } catch (e) {}
     }
-    const cid = cloudVoiceForAcc(selVoiceURI.slice(6), opts.voiceAcc); // 音标钮口音点将：借目标口音的云音色（不改全局选择）
+    const cid = cloudVoiceForAcc(selVoiceURI.slice(6), opts.voiceAcc || accent); // 默认跟随全站口音；音标钮可点将
     const okCb = () => { if (my !== speakToken) return; errStreak = 0; if (cb) cb(); };
     let staleRetried = false;
     const degrade = err => {
@@ -6167,33 +6373,30 @@ let listenOn = false;
     }
     if (!CLOUD._fbT || Date.now() - CLOUD._fbT > 15000) {
     CLOUD._fbT = Date.now();
-    CLOUD.setStatus('云端合成失败，已临时降级本地：' + CLOUD.friendlyErr(err && err.message));
-    /* 只往云菜单里写一句等于没说（那块要专门点开才看得见）。他 2026-09-23：
-       「放着放着就毫无缘由切换本地语音」—— 原因得当场说出来。 */
-    try { showAbToast('☁ 云端音色这一句没放出来，本句改用本地音色：' + CLOUD.friendlyErr(err && err.message)); } catch (e2) {}
+    CLOUD.setStatus('云端发音暂时不可用，已自动改用本机发音');
+    /* 只给一句人话，不把技术报错（signal is aborted 之类）端给用户。 */
+    try { showAbToast('云端发音暂时不可用，本句已自动改用本机发音'); } catch (e2) {}
     }
-    /* 降级本地也保口音诉求：本机点将接管（点「英」便签时云失败，不能让本机默默回全局口音）。
-       2026-10-10 云口音点将同批补上。 */
-    speak(text, cb, { plain: true, exclude: selVoiceURI, voiceAcc: opts.voiceAcc }, my);
+    /* 降级本地也保口音诉求：没指定就跟随全站口音。 */
+    speak(text, cb, { plain: true, exclude: selVoiceURI, voiceAcc: opts.voiceAcc || accent }, my);
     };
     CLOUD.play(text, cid, rate, my, okCb, degrade);
     return;
     }
     if (!speak._nudge || Date.now() - speak._nudge > 15000) {
     speak._nudge = Date.now();
-    const cp0 = document.getElementById('cloudWrap');
-    // 只认 .open 这一套显隐（旧写法在这里写 inline display:block，于是 Esc/互斥都关不掉它）
-    if (cp0 && !cp0.classList.contains('open')) cp0.classList.add('open');
-    showErrorToast(typeof CLOUD !== 'undefined' && CLOUD._userMail
-      ? '☁ 云端语音还没连通（状态确认中，或账号未通过审批）。本次先用本地语音朗读。'
-      : '☁ 云端语音需先登录（与词汇真经站同一账号）。本次先用本地语音朗读。');
+    showAbToast('云端发音暂时不可用，本句先用本机发音');
     }
     plain = true;
     }
     if (!HAS_SPEECH) {
-    // 无本地引擎、无云端：停下连播，避免无声空转全篇
-    if (cb && playing) { playing = false; paint(); showErrorToast('当前环境不支持语音朗读：请用 Chrome/Edge 打开，或登录 ☁ 云端语音。'); return; }
-    if (cb) cb(); return;
+    // 无本地引擎、无云端：停下连播，避免无声空转全篇；无声不推进、不计入听过。
+    try { playing = false; paint(); } catch (e) {}
+    if (!speak._nospeech || Date.now() - speak._nospeech > 8000) {
+      speak._nospeech = Date.now();
+      showAbToast('当前浏览器不支持语音朗读，请换用 Chrome / Edge，或登录使用云端语音');
+    }
+    return;
     }
     const go = () => {
     if (my !== speakToken) return;
@@ -6248,7 +6451,7 @@ let listenOn = false;
     try { busy = !!(speechSynthesis.speaking || speechSynthesis.pending); } catch (e) {}
     if (!busy) {
     errStreak = 0; playing = false; paint(); savePos();
-    showErrorToast('本次朗读没能出声：iOS 要求点 ▶／点句子手势内起播（拖进度条后要点一下句子）；锁屏持续播请用 ☁ 云端音色。');
+    showAbToast('这次没能出声：请再点一下句子或 ▶ 播放；锁屏连播请用云端音色');
     return;
     }
     errStreak++;
@@ -6256,16 +6459,19 @@ let listenOn = false;
     }, 200);
     return;
     }
+    /* 无声：停住，不自动推进句号，不计入「听过」；只给一句人话提示（不露技术报错）。 */
     errStreak++;
     if (errStreak >= 3) {
-    errStreak = 0; playing = false; paint();
-    showErrorToast(isCloudURI(selVoiceURI)
-    ? '☁ 云端合成多次失败且本机也播不出：请检查网络后点 ▶ 重试（配额/审批问题看顶部云状态）。'
-    : (everStarted ? '语音播不出来：' + ENV_HINT
-    : '本机语音引擎无响应（一次都没出过声）：请在地址栏输 chrome://restart 回车重启 Chrome；或直接登录 ☁ 云端语音绕开它。'));
-    return;
+      errStreak = 0;
     }
-    cb();
+    playing = false; paint(); savePos();
+    if (!speak._failToastAt || Date.now() - speak._failToastAt > 8000) {
+      speak._failToastAt = Date.now();
+      showAbToast(isCloudURI(selVoiceURI)
+        ? '本句没有声音，请检查网络后再点一次播放；也可以先换为本机音色'
+        : '本机发音暂时没有声音，请检查设备音量，或换用云端音色');
+    }
+    return;
     };
     const remember = () => { everStarted = true; try { if (u.voice) rememberGoodVoice(u.voice.voiceURI); } catch (e) {} errStreak = 0; };
     if (cb) {
@@ -6459,8 +6665,8 @@ let listenOn = false;
     }
     if (idx >= 0 && sents[idx]) {
     if (!sents[idx].classList.contains('playing')) sents[idx].classList.add('playing');
-    // 如果用户没有手动滚动，自动滚动到当前句
-    if (!_userScrolled) {
+    // 如果用户没有手动滚动，自动滚动到当前句；随身听展开全文时始终跟随当前句
+    if (!_userScrolled || document.body.classList.contains('listen-mode')) {
     _programmaticScroll = true;
     sents[idx].scrollIntoView({ block: 'center', behavior: 'auto' });
     setTimeout(() => { _programmaticScroll = false; }, 200);
@@ -7022,12 +7228,27 @@ let listenOn = false;
     || flat.find(v => v.lang.startsWith(a.split('-')[0]))
     || null;
     }
+    function accentPhon(info) {
+      if (!info) return '';
+      const p = accent === 'en-US' ? (info.us || info.p) : (info.uk || info.p);
+      return p ? '/' + String(p).replace(/^\//, '').replace(/\/$/, '') + '/' : '';
+    }
+    function accentName() { return accent === 'en-US' ? '美式' : '英式'; }
+    try { window.accentPhon = accentPhon; window.accentName = accentName; } catch (e) {}
+    function syncAccentUI() {
+      try {
+        const b = document.getElementById('popSpeak');
+        if (b) b.title = '按当前口音朗读（' + accentName() + '）';
+      } catch (e) {}
+    }
     function toggleAccent() { setAccent(accent === 'en-GB' ? 'en-US' : 'en-GB'); }
     function setAccent(a) {
     accent = a;
     try { localStorage.setItem('ielts-accent', a); } catch(e) {}
     const ab = document.getElementById('btnAccent');
     if (ab) { ab.textContent = a === 'en-GB' ? '🇬🇧 英式' : '🇺🇸 美式'; ab.classList.add('active'); }
+    try { syncAccentUI(); } catch (e) {}
+    try { refreshGloss(); } catch (e) {}
     loadVoices();
     const best = bestOfAccent(a);
     // 口音切换跟随换默认音色，但有一条红线（2026-09-28）：用户已选云音色、
@@ -7286,6 +7507,7 @@ let listenOn = false;
     document.getElementById('ppUK').textContent = '🇬🇧 英 ' + (fmt(info.uk || (accent === 'en-GB' ? info.p : '')) || '—');
     document.getElementById('ppUS').textContent = '🇺🇸 美 ' + (fmt(info.us || (accent === 'en-US' ? info.p : '')) || '—');
     document.getElementById('pm').textContent = info.m;
+    try { syncAccentUI(); recentRecord(k, 'popup'); } catch (e) {}
     const pex = document.getElementById('pex'), pexzh = document.getElementById('pexzh');
     if (info.ex) {
     pex.style.display = ''; pexzh.style.display = '';
@@ -7413,9 +7635,245 @@ let listenOn = false;
        currentChapter<0 全篇模式下自动降级为全库）；'all' = 六篇全量。选择记忆在 localStorage */
     let wqView = 'cur';
     try { const _wv = localStorage.getItem('ielts-wq-view'); if (_wv === 'all' || _wv === 'cur') wqView = _wv; } catch (e) {}
+    /* ============ 最近查过（2026-12-18 P4 低成本项） ============ */
+    const RECENT_KEY = 'ielts-recent-lookups-v1';
+    const LOOKUP_REVIEW_KEY = 'ielts-lookup-review-v1';
+    function recentLookups() {
+      try { const a = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+    }
+    function recentRecord(w, src) {
+      w = String(w || '').toLowerCase().trim();
+      if (!w) return;
+      try {
+        const a = recentLookups().filter(x => x && x.w !== w);
+        const v = (typeof VOCAB !== 'undefined' && VOCAB[w]) || {};
+        a.unshift({ w: w, zh: String(v.m || '').split(/[；;]/)[0].slice(0, 24), src: src || '', t: Date.now() });
+        localStorage.setItem(RECENT_KEY, JSON.stringify(a.slice(0, 24)));
+        const isWord = (typeof VOCAB !== 'undefined' && VOCAB && VOCAB[w]);
+        if (isWord) {
+          const rq = JSON.parse(localStorage.getItem(LOOKUP_REVIEW_KEY) || '{}') || {};
+          if (!rq[w]) {
+            const d = new Date(Date.now() + 86400000);
+            const due = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            rq[w] = { added: Date.now(), due: due };
+          }
+          localStorage.setItem(LOOKUP_REVIEW_KEY, JSON.stringify(rq));
+        }
+      } catch (e) {}
+    }
+    function recentChipsHtml() {
+      const a = recentLookups().slice(0, 8);
+      if (!a.length) return '';
+      return '<div class="recent-row" aria-label="最近查过"><span class="recent-lb">最近查过</span>' +
+        a.map(x => '<button type="button" class="recent-chip" data-recent="' + esc(x.w) + '">' + esc(x.w) + (x.zh ? ' · ' + esc(x.zh) : '') + '</button>').join('') + '</div>';
+    }
+    try { window.recentLookups = recentLookups; window.recentRecord = recentRecord; window.recentChipsHtml = recentChipsHtml; } catch (e) {}
+
+    /* ============ 三处找词入口共用的搜索匹配（英文 / 中文 / 部分拼写 / 模糊） ============ */
+    function searchMatch(qRaw, fields) {
+      const q = String(qRaw || '').trim().toLowerCase();
+      if (!q) return true;
+      const hay = (fields || []).filter(Boolean).map(x => String(x).toLowerCase());
+      const tokens = q.split(/\s+/).filter(Boolean);
+      const subseq = (needle, hs) => {
+        let i = 0;
+        for (let j = 0; j < hs.length && i < needle.length; j++) if (hs[j] === needle[i]) i++;
+        return i === needle.length;
+      };
+      const ed1 = (a, b) => {
+        if (Math.abs(a.length - b.length) > 1) return false;
+        let i = 0, j = 0, diff = 0;
+        while (i < a.length && j < b.length) {
+          if (a[i] === b[j]) { i++; j++; continue; }
+          if (++diff > 1) return false;
+          if (a.length > b.length) i++;
+          else if (b.length > a.length) j++;
+          else { i++; j++; }
+        }
+        return diff + (a.length - i) + (b.length - j) <= 1;
+      };
+      const one = (tok) => {
+        for (const h of hay) {
+          if (!h) continue;
+          if (h.indexOf(tok) >= 0) return true;
+          if (/^[a-z][a-z'-]*$/.test(tok)) {
+            const words = h.match(/[a-z][a-z'-]*/g) || [];
+            for (const w of words) {
+              if (w.indexOf(tok) === 0) return true;
+              if (tok.length >= 2 && w.length <= 14 && subseq(tok, w)) return true;
+              if (tok.length >= 4 && ed1(tok, w)) return true;
+            }
+          }
+        }
+        return false;
+      };
+      return tokens.every(one);
+    }
+    try { window.searchMatch = searchMatch; } catch (e) {}
+
+    /* ============ 跨章定位（P0）============ */
+    let _locateRet = null, _locateBarTimer = null;
+    function locBarEl() {
+      let el = document.getElementById('locateBar');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'locateBar'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+        document.body.appendChild(el);
+      }
+      return el;
+    }
+    function hideLocateBar() { const el = document.getElementById('locateBar'); if (el) el.classList.remove('show'); }
+    function showLocateBar(html, ms) {
+      const el = locBarEl();
+      el.innerHTML = html;
+      el.classList.add('show');
+      clearTimeout(_locateBarTimer);
+      if (ms) _locateBarTimer = setTimeout(() => { try { el.classList.remove('show'); } catch (e) {} }, ms);
+      return el;
+    }
+    function wordLocations(k) {
+      const out = []; let gi = 0;
+      const escRe = String(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const bodyRe = new RegExp('\\[\\[' + escRe + ':', 'i');
+      for (let ci = 0; ci < SECTIONS.length; ci++) {
+        const paras = SECTIONS[ci].paragraphs || [];
+        for (let pi = 0; pi < paras.length; pi++) {
+          for (let ti = 0; ti < paras[pi].length; ti++) {
+            if (bodyRe.test(paras[pi][ti])) out.push({ ch: ci, pi: pi, ti: ti, gi: gi });
+            gi++;
+          }
+        }
+      }
+      return out;
+    }
+    function findLiveWordEl(k, loc) {
+      const all = [...document.querySelectorAll('.w')].filter(x => x.dataset.w === k);
+      if (!all.length) return null;
+      if (loc && currentChapter < 0) {
+        const hit = all.find(x => { const sx = x.closest('.sent'); return sx && sents.indexOf(sx) === loc.gi; });
+        if (hit) return hit;
+      }
+      return all[0];
+    }
+    function highlightLocated(el) {
+      document.querySelectorAll('.w.loc-hit').forEach(x => x.classList.remove('loc-hit'));
+      document.querySelectorAll('.sent.loc-hit-sent').forEach(x => x.classList.remove('loc-hit-sent'));
+      el.classList.add('loc-hit');
+      const sent = el.closest('.sent');
+      if (sent) sent.classList.add('loc-hit-sent');
+      try { el.scrollIntoView({ block: 'center', behavior: 'auto' }); } catch (e) { try { el.scrollIntoView(); } catch (e2) {} }
+      setTimeout(() => { try { el.classList.remove('loc-hit'); if (sent) sent.classList.remove('loc-hit-sent'); } catch (e) {} }, 2000);
+    }
+    function saveLocateReturn() {
+      const qEl = document.getElementById('q');
+      return { ch: currentChapter, y: (window.scrollY || window.pageYOffset || 0),
+        panel: document.body.classList.contains('panel-open'), q: qEl ? qEl.value : '', view: wqView,
+        idx: idx, at: Date.now() };
+    }
+    function restoreLocateReturn() {
+      const st = _locateRet; _locateRet = null;
+      if (!st) { hideLocateBar(); return false; }
+      const apply = () => {
+        try {
+          if (st.ch !== currentChapter) {
+            currentChapter = st.ch;
+            const sel = document.getElementById('chapSel'); if (sel) sel.value = String(st.ch);
+            chapterSentStart = computeChapterStart(st.ch);
+            idx = st.idx; _paintIdx = -2; sents = [];
+            _inTextSet = null;
+            render();
+          }
+          const qEl = document.getElementById('q');
+          if (qEl) qEl.value = st.q || '';
+          wqView = st.view || 'cur';
+          try { localStorage.setItem('ielts-wq-view', wqView); } catch (e) {}
+          try {
+            const c = document.getElementById('wqTabCur'), a = document.getElementById('wqTabAll');
+            if (c) { c.classList.toggle('on', wqView === 'cur'); c.setAttribute('aria-selected', String(wqView === 'cur')); }
+            if (a) { a.classList.toggle('on', wqView === 'all'); a.setAttribute('aria-selected', String(wqView === 'all')); }
+          } catch (e) {}
+          document.body.classList.toggle('panel-open', !!st.panel);
+          document.body.style.overflow = '';
+          renderList();
+          window.scrollTo(0, st.y || 0);
+          hideLocateBar();
+        } catch (e) {}
+      };
+      requestAnimationFrame(() => { apply(); requestAnimationFrame(() => { try { window.scrollTo(0, st.y || 0); } catch (e) {} }); });
+      return true;
+    }
+    function switchChapterForLocate(ch) {
+      if (currentChapter === ch) return;
+      currentChapter = ch;
+      const sel = document.getElementById('chapSel'); if (sel) sel.value = String(ch);
+      chapterSentStart = computeChapterStart(ch);
+      idx = -1; _paintIdx = -2;
+      _inTextSet = null;
+      render();
+      try { if (typeof TASK !== 'undefined' && TASK.updateMarkers) TASK.updateMarkers(); } catch (e) {}
+    }
+    /* 定位主入口：返回 true 已定位；false 表示找不到（已给出可见提示，绝不静默）。 */
+    function locateWord(k, disp, opts) {
+      k = String(k || '').toLowerCase();
+      const o = opts || {};
+      if (!k) return false;
+      if (typeof abMode !== 'undefined' && abMode === 3) { try { abCancel(true); } catch (e) {} }
+      if (o.speak !== false) { try { speakAside(disp || k); } catch (e) {} }
+      try { recentRecord(k, o.src || 'locate'); } catch (e) {}
+      const alreadyHere = [...document.querySelectorAll('.w')].some(x => x.dataset.w === k);
+      const locs = wordLocations(k);
+      if (!alreadyHere && !locs.length) {
+        showLocateBar('<span>没有在正文里找到「' + esc(disp || k) + '」</span><button type="button" id="locBarClose">知道了</button>', 6000);
+        const cb = document.querySelector('#locateBar #locBarClose'); if (cb) cb.onclick = hideLocateBar;
+        return false;
+      }
+      if (!_locateRet || !o.keepReturn) _locateRet = saveLocateReturn();
+      let loc = locs[0] || null;
+      if (alreadyHere && currentChapter >= 0) {
+        const same = locs.find(x => x.ch === currentChapter);
+        if (same) loc = same;
+      }
+      if (!alreadyHere && loc) switchChapterForLocate(loc.ch);
+      const el = findLiveWordEl(k, loc);
+      if (!el) {
+        const ch = loc ? loc.ch : -1;
+        const msg = '没能跳到「' + esc(disp || k) + '」所在句子';
+        if (ch >= 0) {
+          const bar = showLocateBar('<span>' + msg + '</span><button type="button" id="locGoCh">去《' + esc((SECTIONS[ch] || {}).title || '') + '》</button><button type="button" id="locBarClose2">关闭</button>');
+          const b = bar.querySelector('#locGoCh');
+          if (b) b.onclick = () => { switchChapterForLocate(ch); hideLocateBar(); try { window.scrollTo(0, 0); } catch (e) {} };
+          const c2 = bar.querySelector('#locBarClose2'); if (c2) c2.onclick = hideLocateBar;
+        } else {
+          showLocateBar('<span>' + msg + '</span><button type="button" id="locBarClose3">知道了</button>', 6000);
+          const c3 = document.querySelector('#locateBar #locBarClose3'); if (c3) c3.onclick = hideLocateBar;
+        }
+        return false;
+      }
+      const sentEl = el.closest('.sent');
+      const targetCh = (currentChapter >= 0) ? currentChapter : (loc ? loc.ch : chapterOfGlobal(localToGlobal(Math.max(0, sents.indexOf(sentEl)))));
+      let localNo = 1;
+      if (loc) localNo = loc.gi - computeChapterStart(loc.ch) + 1;
+      else if (sentEl && currentChapter >= 0) localNo = sents.indexOf(sentEl) + 1;
+      const title = (SECTIONS[targetCh] && SECTIONS[targetCh].title) || '';
+      highlightLocated(el);
+      const bar = showLocateBar('<span>已定位到《' + esc(title) + '》第 ' + localNo + ' 句</span><button type="button" id="locReturnBtn">返回刚才位置</button>', 10000);
+      const rb = bar.querySelector('#locReturnBtn');
+      if (rb) rb.onclick = () => restoreLocateReturn();
+      return true;
+    }
+    try {
+      window.locateWord = locateWord;
+      window.restoreLocateReturn = restoreLocateReturn;
+      window.hideLocateBar = hideLocateBar;
+      window.showLocateBar = showLocateBar;
+      window.wordLocations = wordLocations;
+    } catch (e) {}
+
     function renderList() {
     const q = document.getElementById('q').value.trim().toLowerCase();
     const list = document.getElementById('vlist');
+    const _rw = document.getElementById('recentWrap');
+    if (_rw) _rw.innerHTML = recentChipsHtml();
     /* 2026-10-15 性能：按「渲染了哪一篇 + 数据身份」自校验 —— 原来 render() 每次重建都置 null，
        哪怕只是同篇重渲，打开词库也要把全库 .w 重扫一遍（全篇模式几千个）。 */
     const _itsK = currentChapter + '#' + (SECTIONS === _inTextSetSrc ? '1' : '0');
@@ -7425,6 +7883,7 @@ let listenOn = false;
     }
     const inTextSet = _inTextSet;
     let html = '', cnt = 0, shown = 0;
+    const matchedKeys = [];
     const seen = new Set();
     const CAP = 300; // 空搜索全量 3219 卡片一次插入会卡：只渲染前 300，下方给提示（仅全库视图需要）
     let capped = false;
@@ -7434,8 +7893,9 @@ let listenOn = false;
     const info = VOCAB[k];
     if (!info || seen.has(k)) return '';
     seen.add(k);
-    if (q && !k.includes(q) && !info.m.toLowerCase().includes(q)) return '';
+    if (q && !searchMatch(q, [k, info.m, info.note, info.ex])) return '';
     cnt++;
+    if (matchedKeys.length < 4) matchedKeys.push(k);
     if (!curMode && shown >= CAP) { capped = true; return ''; }
     shown++;
     return vocabCardHtml(w, k, info, inTextSet);
@@ -7457,17 +7917,30 @@ let listenOn = false;
     }
     }
     if (capped) html += `<div style="padding:12px 16px;color:var(--muted);font-size:12px">仅显示前 ${CAP} 条（共 ${cnt} 条匹配），输入关键词缩小范围…</div>`;
-    list.innerHTML = html || '<div style="padding:20px;color:var(--muted);font-size:13px">无匹配</div>';
+    if (!html) {
+      list.innerHTML = '<div class="wq-empty">没有找到匹配的词' +
+        '<div class="wq-empty-btns"><button type="button" data-wq-clear>清除搜索</button>' +
+        (curMode ? '<button type="button" data-wq-all>去全部词库看看</button>' : '') + '</div></div>';
+      const cb = list.querySelector('[data-wq-clear]');
+      if (cb) cb.onclick = () => { const qi = document.getElementById('q'); if (qi) qi.value = ''; renderList(); };
+      const ab = list.querySelector('[data-wq-all]');
+      if (ab) ab.onclick = () => setWqView('all');
+    } else {
+      list.innerHTML = html;
+    }
+    if (q && matchedKeys.length && matchedKeys.length <= 3) {
+      try { matchedKeys.forEach((k) => recentRecord(k, 'wordbank-search')); } catch (e) {}
+    }
     _vlistVer++;   // 内容重建：visibleCards 的缓存作废（2026-10-15 性能）
     list.querySelectorAll('.item').forEach(el => {
     el.onclick = e => {
     const mark = () => { list.querySelectorAll('.item.sel').forEach(x => x.classList.remove('sel')); el.classList.add('sel'); };
     const spkEl = e.target.closest('.spk');
-    if (spkEl) { mark(); speakAside(el.dataset.d || el.dataset.k, spkEl.dataset.acc); return; } // 英/美口音读单词
-    if (e.target.closest('.loc')) { mark(); jumpWord(el.dataset.k, el.dataset.d, true); return; } // ⌖ 只定位不朗读
+    if (spkEl) { mark(); try { recentRecord(el.dataset.k, 'wordbank'); } catch (err) {} speakAside(el.dataset.d || el.dataset.k, spkEl.dataset.acc); return; } // 英/美口音读单词
+    if (e.target.closest('.loc')) { mark(); locateWord(el.dataset.k, el.dataset.d, { speak: false, src: 'wordbank-locate' }); return; } // ⌖ 只定位不朗读
     const t = e.target.closest('.ex'); // .cn 译文也在 .ex 内：点译文同样读例句
     if (t && el.dataset.ex) { speakAside(el.dataset.ex); return; } // 点例句读例句
-    mark(); speakAside(el.dataset.d || el.dataset.k);   // 点卡任意空白 = 朗读单词（1.0 语义：不跳转）
+    mark(); try { recentRecord(el.dataset.k, 'wordbank'); } catch (err) {} speakAside(el.dataset.d || el.dataset.k);   // 点卡任意空白 = 朗读单词（1.0 语义：不跳转）
     };
     el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } };
     });
@@ -7497,15 +7970,18 @@ let listenOn = false;
     }
     document.getElementById('wqTabCur').onclick = () => setWqView('cur');
     document.getElementById('wqTabAll').onclick = () => setWqView('all');
+    document.addEventListener('click', e => {
+      const rc = e.target.closest && e.target.closest('#recentWrap .recent-chip, .wb-recent .recent-chip, .cl-recent .recent-chip');
+      if (!rc) return;
+      const w = rc.dataset.recent;
+      const qEl = document.getElementById('q');
+      if (rc.closest('#recentWrap') && qEl) { qEl.value = w; renderList(); return; }
+    });
     setWqView(wqView, true); // 首帧只对齐 tab 高亮，列表由初始化的 renderList() 统一渲染
     function jumpWord(k, disp, silent) {
     if (abMode === 3) abCancel(true);
-    if (!silent) speakAside(disp);
-    const el = document.querySelector(`.w[data-w="${CSS.escape(k)}"]`);
-    if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    const sent = el.closest('.sent');
-    if (sent) { sent.classList.add('playing'); setTimeout(() => sent.classList.remove('playing'), 1200); }
-    el.style.background = 'var(--hl)'; setTimeout(() => el.style.background = '', 1200); }
+    if (!silent) { try { recentRecord(k, 'wordbank'); } catch (e) {} speakAside(disp); }
+    return locateWord(k, disp, { speak: !silent, src: 'wordbank-locate' });
     }
 
     /* ============ 键盘 ============ */
@@ -7552,7 +8028,8 @@ let listenOn = false;
     if (e.target.id === 'q') {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); cardNav(e.key === 'ArrowDown' ? 1 : -1); }
     else if (e.key === 'Enter') { e.preventDefault(); cardSpeakSel(); }
-    else if (e.key === 'Escape') e.target.blur();
+    else if (e.key === 'Escape') { e.preventDefault(); if (document.body.classList.contains('panel-open')) { e.target.blur(); togglePanel(); } else e.target.blur(); }
+    return;
     }
     // 输入框内按 Esc 也要能关弹窗（跳转弹窗打开时焦点在句号输入框里，否则 Esc 永远关不掉）
     if (e.key === 'Escape') { e.target.blur(); if (!closeAllOverlays() && document.body.classList.contains('listen-mode')) { try { TASK.listenCollapse(); } catch (err) {} } }
@@ -8597,7 +9074,7 @@ let listenOn = false;
           const raw = SENT_RAW[g] || '';
           if (!raw) continue;
           html += `<div class="mb-row${isCur ? ' cur' : ''}" data-g="${g}">` +
-            `<span class="sent${isCur ? ' playing' : ''}">${wrapWords(raw)}</span>` +
+            `<span class="sent${isCur ? ' playing' : ''}">${wrapWords(raw, chapterOfGlobal(g), zh[g] || '')}</span>` +
             (zh[g] ? `<span class="sent-zh">${esc(zh[g])}</span>` : '') + `</div>`;
         }
         return { html: html, g: curG, total: gs.length };
@@ -8617,7 +9094,10 @@ let listenOn = false;
         try {
           const m = readPrefs().listenPos;
           const v = (m && typeof m === 'object') ? Number(m[a]) : NaN;
-          return Number.isFinite(v) && v >= 0 ? v : null;
+          if (Number.isFinite(v) && v >= 0) return v;
+          const lm = JSON.parse(localStorage.getItem('ielts-listen-pos-v1') || '{}') || {};
+          const lv = Number(lm[a]);
+          return Number.isFinite(lv) && lv >= 0 ? lv : null;
         } catch (e) { return null; }
       }
       function listenPosSet(a, gi) {
@@ -8636,17 +9116,29 @@ let listenOn = false;
           p.listenPos[a] = gi;
           p.listenPosAt[a] = now;
           writePrefs(p);
+          try {
+            const lm = JSON.parse(localStorage.getItem('ielts-listen-pos-v1') || '{}') || {};
+            lm[a] = gi; lm['at' + a] = now;
+            localStorage.setItem('ielts-listen-pos-v1', JSON.stringify(lm));
+          } catch (e2) {}
         } catch (e) {}
       }
       /* 最近「碰过」的随身听篇（listenPosAt 最大者）。给外壳的默认篇选择用。 */
       function listenRecentArticle() {
         try {
           const m = readPrefs().listenPosAt;
-          if (!m || typeof m !== 'object') return null;
+          const lm = JSON.parse(localStorage.getItem('ielts-listen-pos-v1') || '{}') || {};
           let best = -1, at = -1;
-          for (const k in m) {
-            const v = Number(m[k]) || 0;
-            if (v > at) { at = v; best = Number(k); }
+          if (m && typeof m === 'object') {
+            for (const k in m) {
+              const v = Number(m[k]) || 0;
+              if (v > at) { at = v; best = Number(k); }
+            }
+          }
+          for (const k in lm) {
+            if (k.indexOf('at') !== 0) continue;
+            const v = Number(lm[k]) || 0;
+            if (v > at) { at = v; best = Number(k.slice(2)); }
           }
           return (best >= 0 && at > 0) ? { a: best, at: at } : null;
         } catch (e) { return null; }
@@ -8779,6 +9271,16 @@ let listenOn = false;
            没起播就不出声 —— 旧「展开即连播」调 playFrom(idx) 会把当前句从头重播、未播时突然
            自动开始，用户报的两条 bug 都出在这。 */
         try { paint(); } catch (e) {}
+        /* 展开全文自动滚动到当前句（用户 2026-12-18 走查：展开后自动跟随当前句） */
+        (function(){
+          const go = () => {
+            try {
+              const curEl = (idx >= 0 && sents[idx]) || document.querySelector('#art .sent.playing');
+              if (curEl && curEl.scrollIntoView) curEl.scrollIntoView({ block: 'center', behavior: 'auto' });
+            } catch (e) {}
+          };
+          go(); setTimeout(go, 80);
+        })();
         scheduleClampGloss();   // ① 方案B：展开即露出整页正文，注音夹紧跟着补一次
       }
       /* ④ 收起（2026-09-25 用户改口径）：收起**不停止** —— 播放继续、悬浮球在、收听账继续记；
@@ -10117,11 +10619,11 @@ let listenOn = false;
          旧做法是弹层底下再挂一颗 toast —— 一次动作两层反馈，两条各走各的关闭路径
          （toast 归 toast 系统管、浮窗归另一套管，Esc 只收得掉其中一层）。 */
       function taskLoginPrompt(kind) {
-        const why = kind === 'words' ? '单词本要登录后使用'
+        const why = kind === 'words' ? '单词本（我的接触记录）要登录后使用'
           : kind === 'stats' ? '学习数据要登录后才能同步查看'
-          : kind === 'today' ? '今日任务要登录后使用（随身听全部文章无需登录）'
+          : kind === 'today' ? '今日任务要登录后使用（未登录可直接用：随身听、攻词、词伙表、故事脉络）'
           : kind === 'setup' ? '每天学多久要先登录才存得住'
-          : '登录后才能接着读这篇';
+          : '这篇精读与今日任务需要登录；未登录可直接用随身听、攻词、词伙表和故事脉络';
         /* 延迟一拍：触发这次调用的多半是一次点击，被拦下的那次点击还在冒泡，
            同步打开容易被文档级的「点外面收浮窗」反手关掉（卡片/切换键实测）。 */
         setTimeout(function () {
